@@ -117,6 +117,16 @@ function render(p) {
       <button class="btn btn-primary js-buy-bar">${icon('cart')}<span>Купити</span></button>
     </div>` : ''}`;
   document.body.classList.toggle('has-buybar', p.in_stock);
+  // Липка панель «Купити» — лише коли основний блок покупки поза екраном
+  const bar = $('.buy-bar', root);
+  const box = $('.buy-box', root);
+  if (bar && box && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      const show = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+      bar.classList.toggle('is-visible', show);
+      document.body.classList.toggle('buybar-shown', show);
+    }).observe(box);
+  }
 
   // Галерея
   $$('.gallery__thumbs button', root).forEach((b) => b.addEventListener('click', () => {

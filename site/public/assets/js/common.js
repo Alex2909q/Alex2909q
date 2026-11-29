@@ -255,7 +255,7 @@ export function openQuickBuy(p) {
   dlg.dataset.productId = p.id;
   $('.js-quick-product', dlg).innerHTML = `<img src="${esc(p.images?.[0] || fallbackImg)}" alt=""><div><b>${esc(p.name)}</b>${money(p.price)}</div>`;
   openDialog(dlg);
-  setTimeout(() => dlg.querySelector('input[name=name]').focus(), 50);
+  setTimeout(() => dlg.querySelector('input[name=phone]').focus(), 50);
 }
 
 function renderCartDrawer() {

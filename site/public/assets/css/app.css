@@ -428,12 +428,16 @@ dialog.is-closing::backdrop { opacity: 0; transition: opacity 180ms ease; }
   .buy-bar {
     display: flex; align-items: center; gap: 12px; position: fixed; inset: auto 0 0; z-index: 45;
     padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 16px rgba(0, 0, 0, .08);
+    transform: translateY(110%); transition: transform 240ms var(--ease-out);
   }
+  .buy-bar.is-visible { transform: none; }
+  .card__specs { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.8em; }
   .buy-bar .price { font-size: 20px; }
   .buy-bar .price-old { font-size: 12px; min-height: 0; }
   .buy-bar .btn { margin-left: auto; flex: 0 1 200px; }
-  .has-buybar .chat-fab { bottom: 84px; }
-  .has-buybar .toasts { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .has-buybar .chat-fab { bottom: 84px; transition: bottom 240ms var(--ease-out), transform 160ms var(--ease-out), opacity 200ms ease; }
+  .has-buybar:not(.buybar-shown) .chat-fab { bottom: 14px; }
+  .buybar-shown .toasts { bottom: calc(88px + env(safe-area-inset-bottom)); }
   .has-buybar .footer { padding-bottom: 96px; }
 }
 @keyframes sheet-in { from { transform: translateY(100%); } }
@@ -444,4 +448,6 @@ dialog.is-closing::backdrop { opacity: 0; transition: opacity 180ms ease; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
   .chat, .toast { transition: opacity 150ms ease !important; transform: none !important; }
+  .modal.is-closing .modal__box, .drawer.is-closing .drawer__box { transform: none !important; opacity: 0; transition: opacity 150ms ease !important; }
+  .buy-bar { transition: none !important; }
 }

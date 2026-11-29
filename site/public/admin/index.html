@@ -38,12 +38,21 @@
         <h1>Товари</h1>
         <input class="input js-filter" type="search" placeholder="Пошук за назвою" aria-label="Пошук товару">
         <div class="admin-bar__actions">
-          <button class="btn btn-ghost js-export" title="Завантажити всі товари в CSV (Excel / Google Sheets)">Експорт CSV</button>
-          <label class="btn btn-ghost" title="Масово оновити ціни та наявність з CSV">Імпорт CSV<input type="file" accept=".csv,text/csv" class="js-import" hidden></label>
+          <button class="btn btn-ghost js-export" title="Завантажити всі товари в CSV (Excel / Google Sheets)">↓ Експорт CSV</button>
+          <label class="btn btn-ghost" title="Масово оновити ціни та наявність з CSV">↑ Імпорт CSV<input type="file" accept=".csv,text/csv" class="js-import" hidden></label>
           <button class="btn btn-primary js-new">+ Додати товар</button>
         </div>
       </div>
-      <p class="hint">Ціну й наявність можна змінювати прямо в таблиці — зміни зберігаються автоматично. Для масового оновлення: <b>Експорт CSV</b> → відредагуйте в Excel/Google Sheets → <b>Імпорт CSV</b>. Порожня клітинка не змінює значення (крім «old_price» — порожня прибирає знижку). Відвідувачі побачать зміни протягом ~30 секунд.</p>
+      <p class="hint">Ціну й наявність змінюйте прямо в таблиці — на сайті оновиться за ~30 секунд.</p>
+      <details class="more more--inline">
+        <summary>Як оновити ціни масово?</summary>
+        <ol class="steps">
+          <li>Натисніть <b>Експорт CSV</b> — завантажиться файл з усіма товарами.</li>
+          <li>Відкрийте його в Excel або Google Sheets і змініть ціни, наявність (так/ні), назви.</li>
+          <li>Збережіть як CSV і натисніть <b>Імпорт CSV</b>. Перед збереженням ви побачите, що саме зміниться.</li>
+        </ol>
+        <p class="hint" style="margin:8px 0 0">Порожня клітинка нічого не змінює. Щоб прибрати знижку — очистіть колонку «old_price» (стара ціна). Рядок з новим slug створить новий товар.</p>
+      </details>
       <div class="table-wrap">
         <table class="table">
           <thead><tr><th style="width:64px"></th><th>Назва</th><th style="width:150px">Ціна, ₴</th><th style="width:150px">Стара ціна, ₴</th><th style="width:110px">Наявність</th><th style="width:100px">На сайті</th><th style="width:60px"></th></tr></thead>
@@ -53,7 +62,7 @@
     </section>
 
     <section class="admin-main" data-panel="inbox" hidden>
-      <div class="admin-bar"><h1>Заявки й чати</h1><button class="btn btn-ghost js-refresh-inbox">Оновити</button></div>
+      <div class="admin-bar"><h1>Заявки й чати</h1><div class="admin-bar__actions"><span class="hint js-inbox-time" style="margin:0;align-self:center"></span><button class="btn btn-ghost js-refresh-inbox">Оновити</button></div></div>
       <p class="hint">Усі заявки також приходять у Telegram. На повідомлення з чату відповідайте в Telegram через <b>Reply</b> — відповідь зʼявиться у відвідувача на сайті.</p>
       <div class="inbox">
         <div><h2>Заявки</h2><div class="js-leads list"></div></div>
@@ -75,13 +84,16 @@
         <div class="panel">
           <h2>Telegram-бот</h2>
           <div class="js-tg-status tg-status"></div>
-          <ol class="steps">
-            <li>Створіть бота в <b>@BotFather</b> → <code>/newbot</code>, скопіюйте токен.</li>
-            <li>Cloudflare → Pages → проєкт → Settings → Variables: додайте <code>TELEGRAM_BOT_TOKEN</code>.</li>
-            <li>Натисніть «Підключити бота» нижче, потім напишіть боту <code>/start</code> — він надішле ID чату.</li>
-            <li>Додайте <code>TELEGRAM_CHAT_ID</code> з цим ID, зробіть redeploy і натисніть «Підключити бота» ще раз — прийде тестове повідомлення.</li>
-          </ol>
-          <button class="btn btn-primary js-tg-setup">Підключити бота</button>
+          <details class="more js-tg-steps">
+            <summary>Інструкція з підключення</summary>
+            <ol class="steps">
+              <li>Створіть бота в <b>@BotFather</b> → <code>/newbot</code>, скопіюйте токен.</li>
+              <li>Cloudflare → Pages → проєкт → Settings → Variables: додайте <code>TELEGRAM_BOT_TOKEN</code>.</li>
+              <li>Натисніть «Підключити бота» нижче, потім напишіть боту <code>/start</code> — він надішле ID чату.</li>
+              <li>Додайте <code>TELEGRAM_CHAT_ID</code> з цим ID, зробіть redeploy і натисніть кнопку ще раз — прийде тестове повідомлення.</li>
+            </ol>
+          </details>
+          <button class="btn btn-primary js-tg-setup" style="justify-self:start">Підключити бота</button>
         </div>
       </div>
     </section>
@@ -92,41 +104,72 @@
     <form class="drawer__box js-editor" novalidate>
       <div class="drawer__head"><h2 id="editor-title">Товар</h2><button type="button" class="icon-btn" data-close aria-label="Закрити"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#close"/></svg></button></div>
       <div class="drawer__body editor__body">
-        <div class="field"><label for="e-name">Назва *</label><input class="input" id="e-name" name="name" required maxlength="200"></div>
+        <h3 class="editor__h">Основне</h3>
+        <div class="field"><label for="e-name">Назва *</label><input class="input" id="e-name" name="name" required maxlength="200" placeholder="EcoFlow DELTA 2"></div>
         <div class="grid2">
           <div class="field"><label for="e-brand">Бренд</label><input class="input" id="e-brand" name="brand" maxlength="80" list="brands"><datalist id="brands"></datalist></div>
           <div class="field"><label for="e-category">Категорія</label><select class="input" id="e-category" name="category"></select></div>
+        </div>
+
+        <h3 class="editor__h">Ціна й статус</h3>
+        <div class="grid2">
           <div class="field"><label for="e-price">Ціна, ₴ *</label><input class="input" id="e-price" name="price" inputmode="numeric" required></div>
           <div class="field"><label for="e-old">Стара ціна, ₴ <span class="muted">(для знижки)</span></label><input class="input" id="e-old" name="old_price" inputmode="numeric"></div>
+        </div>
+        <p class="price-preview js-price-preview" aria-live="polite"></p>
+        <div class="toggles">
+          <label class="toggle"><span class="switch"><input type="checkbox" name="in_stock"><span></span></span>Є в наявності</label>
+          <label class="toggle"><span class="switch"><input type="checkbox" name="visible"><span></span></span>Показувати на сайті</label>
+          <label class="toggle"><span class="switch"><input type="checkbox" name="is_hit"><span></span></span>Хіт продажів</label>
+        </div>
+
+        <h3 class="editor__h">Фото</h3>
+        <div class="images js-images">
+          <label class="upload" tabindex="0"><input type="file" accept="image/*" multiple class="js-upload" hidden><span class="js-upload-label"><b>Перетягніть фото сюди</b> або натисніть</span><small>JPG, PNG, WebP · до 12 шт. · стискаються автоматично</small></label>
+        </div>
+
+        <h3 class="editor__h">Опис</h3>
+        <div class="field"><label for="e-short">Короткий опис <span class="muted">(під назвою на сторінці товару)</span></label><textarea class="textarea" id="e-short" name="short" maxlength="300" rows="2"></textarea></div>
+        <div class="field"><label for="e-desc">Повний опис</label><textarea class="textarea" id="e-desc" name="description" maxlength="8000" rows="6"></textarea></div>
+
+        <h3 class="editor__h">Характеристики</h3>
+        <p class="hint" style="margin:0">Ці 4 поля показуються на картці товару й у калькуляторі, а в таблиці характеристик додаються автоматично.</p>
+        <div class="grid2">
           <div class="field"><label for="e-cap">Ємність, Вт·год</label><input class="input" id="e-cap" name="capacity_wh" inputmode="numeric"></div>
           <div class="field"><label for="e-pow">Потужність, Вт</label><input class="input" id="e-pow" name="power_w" inputmode="numeric"></div>
           <div class="field"><label for="e-bat">Тип батареї</label><input class="input" id="e-bat" name="battery" maxlength="40" placeholder="LiFePO4"></div>
           <div class="field"><label for="e-w">Вага, кг</label><input class="input" id="e-w" name="weight_kg" inputmode="decimal"></div>
         </div>
-        <div class="field"><label>Фото <span class="muted">(перше — головне; великі фото стискаються автоматично)</span></label>
-          <div class="images js-images"></div>
-          <label class="upload" tabindex="0"><input type="file" accept="image/*" multiple class="js-upload" hidden><span class="js-upload-label">+ Завантажити фото</span></label>
-        </div>
-        <div class="field"><label for="e-short">Короткий опис <span class="muted">(під назвою в картці)</span></label><textarea class="textarea" id="e-short" name="short" maxlength="300" rows="2"></textarea></div>
-        <div class="field"><label for="e-desc">Повний опис</label><textarea class="textarea" id="e-desc" name="description" maxlength="8000" rows="6"></textarea></div>
-        <div class="field"><label>Характеристики</label><div class="specs-edit js-specs"></div><button type="button" class="btn btn-ghost js-add-spec">+ Додати характеристику</button></div>
-        <div class="grid2">
-          <label class="check"><input type="checkbox" name="in_stock"> Є в наявності</label>
-          <label class="check"><input type="checkbox" name="visible"> Показувати на сайті</label>
-          <label class="check"><input type="checkbox" name="is_hit"> Хіт продажів</label>
-          <div class="field"><label for="e-sort">Порядок у каталозі <span class="muted">(менше — вище)</span></label><input class="input" id="e-sort" name="sort" inputmode="numeric"></div>
-          <div class="field" style="grid-column:1/-1"><label for="e-slug">Адреса сторінки (slug)</label><input class="input" id="e-slug" name="slug" maxlength="80" placeholder="створиться з назви"></div>
-        </div>
+        <div class="field"><label>Додаткові характеристики <span class="muted">(ресурс, розетки, USB, час заряду…)</span></label><div class="specs-edit js-specs"></div><button type="button" class="btn btn-ghost js-add-spec" style="justify-self:start">+ Додати рядок</button></div>
+
+        <details class="more">
+          <summary>Додатково: порядок і адреса сторінки</summary>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field"><label for="e-sort">Порядок у каталозі <span class="muted">(менше — вище)</span></label><input class="input" id="e-sort" name="sort" inputmode="numeric"></div>
+            <div class="field"><label for="e-slug">Адреса сторінки (slug)</label><input class="input" id="e-slug" name="slug" maxlength="80" placeholder="створиться з назви"></div>
+          </div>
+        </details>
       </div>
       <div class="drawer__foot editor__foot">
         <div class="form-error" role="alert"></div>
         <div class="editor__actions">
           <button type="button" class="btn btn-ghost danger js-delete">Видалити</button>
-          <a class="btn btn-ghost js-view" target="_blank" rel="noopener">Відкрити на сайті</a>
+          <a class="btn btn-ghost js-view" target="_blank" rel="noopener" aria-label="Відкрити на сайті"><span class="js-view-text">Відкрити на сайті</span> ↗</a>
           <button type="submit" class="btn btn-primary">Зберегти</button>
         </div>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="modal import-dlg" id="import-dialog" aria-labelledby="imp-title">
+    <div class="modal__box">
+      <h2 id="imp-title">Імпорт CSV</h2>
+      <p class="js-imp-summary"></p>
+      <div class="table-wrap" style="box-shadow:none;border:1px solid var(--line)"><table class="table imp-table"><thead><tr><th>Товар</th><th>Ціна</th><th>Наявність</th></tr></thead><tbody class="js-imp-rows"></tbody></table></div>
+      <p class="hint js-imp-note" style="margin:10px 0 0"></p>
+      <div class="js-imp-errors form-error" style="white-space:pre-line"></div>
+      <div class="editor__actions" style="margin-top:14px"><button class="btn btn-ghost js-imp-cancel" type="button">Скасувати</button><button class="btn btn-primary js-imp-ok" type="button">Імпортувати</button></div>
+    </div>
   </dialog>
 
   <script type="module" src="/assets/js/admin.js"></script>

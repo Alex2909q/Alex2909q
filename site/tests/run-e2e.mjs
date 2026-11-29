@@ -182,6 +182,9 @@ try {
     await p.click('.js-login button');
     await p.waitForSelector('.js-rows tr[data-id]');
     await p.setInputFiles('.js-import', { name: 'excel.csv', mimeType: 'text/csv', buffer: csv });
+    await p.waitForSelector('#import-dialog .js-imp-rows tr');
+    assert((await p.textContent('#import-dialog .js-imp-rows')).includes('Станція Імпорт Ґ'), 'превʼю імпорту');
+    await p.click('#import-dialog .js-imp-ok');
     await p.waitForSelector('.toast:has-text("Оновлено: 1, створено: 1")', { timeout: 8000 });
     const created = await (await fetch(`${BASE}/api/products/import-test`)).json();
     assert(created.product.name === 'Станція Імпорт Ґ' && created.product.price === 12500, 'кодування/ціна: ' + JSON.stringify(created.product?.name));
