@@ -1,0 +1,6 @@
+ADMIN_PASSWORD=change-me-local
+SESSION_SECRET=local-dev-secret
+# Для локальної розробки з фейковим Telegram (tests/mock-telegram.mjs):
+TELEGRAM_BOT_TOKEN=123:TEST
+TELEGRAM_CHAT_ID=111
+TELEGRAM_API_BASE=http://127.0.0.1:9999

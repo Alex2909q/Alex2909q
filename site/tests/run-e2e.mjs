@@ -1,0 +1,192 @@
+// Наскрізні тести: піднімає мок Telegram + wrangler з чистою БД, проганяє сценарії в Chromium.
+// Запуск: npm test
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { startMockTelegram } from './mock-telegram.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const PORT = 8790;
+const BASE = `http://localhost:${PORT}`;
+const TG_PORT = 9998;
+const PASS = 'e2e-pass';
+const BOT = '123:E2E';
+const persist = mkdtempSync(join(tmpdir(), 'vm-e2e-'));
+
+const results = [];
+async function step(name, fn) {
+  try { await fn(); results.push(['✓', name]); console.log('✓', name); }
+  catch (e) { results.push(['✗', name, e.message]); console.log('✗', name, '\n   ', e.message.split('\n')[0]); }
+}
+const assert = (c, msg) => { if (!c) throw new Error(msg); };
+
+const { server: tg, calls } = await startMockTelegram(TG_PORT);
+const dev = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--port', String(PORT), '--compatibility-date=2025-09-01',
+  '--persist-to', persist,
+  '--binding', `ADMIN_PASSWORD=${PASS}`, '--binding', `TELEGRAM_BOT_TOKEN=${BOT}`, '--binding', 'TELEGRAM_CHAT_ID=111',
+  '--binding', `TELEGRAM_API_BASE=http://127.0.0.1:${TG_PORT}`, '--binding', 'SESSION_SECRET=e2e'],
+{ cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'] });
+let devLog = '';
+dev.stdout.on('data', (d) => (devLog += d));
+dev.stderr.on('data', (d) => (devLog += d));
+for (let i = 0; i < 60; i++) {
+  try { if ((await fetch(`${BASE}/api/products`)).ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 1000));
+}
+
+const secret = createHash('sha256').update(`webhook:${BOT}`).digest('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+const lastSend = () => [...calls].reverse().find((c) => c.method === 'sendMessage');
+const browser = await chromium.launch();
+const errors = [];
+const newPage = async (vp = { width: 1440, height: 900 }) => {
+  const p = await browser.newPage({ viewport: vp });
+  p.on('pageerror', (e) => errors.push(e.message));
+  return p;
+};
+
+try {
+  await step('Каталог: демо-товари, фільтр за категорією й пошук', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.waitForSelector('.js-grid .card');
+    assert((await p.locator('.js-grid .card').count()) >= 10, 'мало товарів');
+    await p.click('.js-chips [data-cat=solar]');
+    assert((await p.locator('.js-grid .card').count()) === 2, 'фільтр solar');
+    assert(p.url().includes('cat=solar'), 'URL без cat');
+    await p.goto(BASE + '/?q=delta');
+    await p.waitForSelector('.js-grid .card');
+    assert((await p.locator('.js-grid .card').count()) === 3, 'пошук delta');
+    await p.close();
+  });
+
+  await step('Картка товару + калькулятор + невідомий slug', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/product.html?slug=ecoflow-delta-2');
+    await p.waitForSelector('.pdp__title');
+    assert((await p.textContent('.pdp__title')).includes('DELTA 2'), 'назва');
+    assert((await p.textContent('.js-calc')).includes('год'), 'калькулятор');
+    await p.goto(BASE + '/product.html?slug=nope');
+    await p.waitForSelector('text=Товар не знайдено');
+    await p.close();
+  });
+
+  await step('Кошик → замовлення → Telegram з серверними цінами', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.waitForSelector('.js-grid .cart-btn');
+    await p.click('.js-grid .cart-btn >> nth=0');
+    await p.click('.js-grid .cart-btn >> nth=1');
+    await p.reload();
+    await p.waitForSelector('.js-cart-count:not([hidden])');
+    assert((await p.textContent('.js-cart-count')) === '2', 'лічильник після reload');
+    await p.click('.header .js-cart-open');
+    await p.click('[data-inc]');
+    await p.fill('.js-order-form [name=name]', 'Тест <script>');
+    await p.fill('.js-order-form [name=phone]', '0671234567');
+    await p.click('.js-order-form [type=submit]');
+    await p.waitForSelector('.toast');
+    const m = lastSend();
+    assert(m && m.payload.text.includes('Замовлення'), 'немає повідомлення в TG');
+    assert(m.payload.text.includes('&lt;script&gt;'), 'імʼя не екрановане');
+    assert(m.payload.text.includes('× 2'), 'кількість');
+    assert(await p.locator('.js-cart-count').isHidden(), 'кошик не очищено');
+    await p.close();
+  });
+
+  await step('Форма «Передзвоніть мені» + валідація телефону', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.click('.sidebar .js-callback');
+    await p.fill('#cb-phone', '123');
+    await p.click('#callback-dialog [type=submit]');
+    assert((await p.textContent('#callback-dialog .form-error')).includes('номер'), 'немає помилки');
+    const before = calls.length;
+    await p.fill('#cb-phone', '+380 50 111 22 33');
+    await p.click('#callback-dialog [type=submit]');
+    await p.waitForSelector('.toast');
+    assert(calls.length > before && lastSend().payload.text.includes('+380501112233'), 'не надіслано');
+    await p.close();
+  });
+
+  await step('Чат: сайт → Telegram → Reply → сайт', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.click('.chat-fab');
+    await p.fill('.js-chat-name', 'Іра');
+    await p.fill('.js-chat-form textarea', 'Яка станція для котла?');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.msg--visitor:not(.msg--pending)');
+    const m = lastSend();
+    assert(m.payload.text.includes('Чат #') && m.payload.text.includes('Іра'), 'нема в TG');
+    const tgMsgId = 1000 + calls.filter((c) => c.method === 'sendMessage').length - 1;
+    const res = await fetch(`${BASE}/api/telegram/webhook`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret },
+      body: JSON.stringify({ message: { message_id: 7001, chat: { id: 111 }, text: 'Раджу DELTA 2 <b>', reply_to_message: { message_id: tgMsgId } } }),
+    });
+    assert(res.ok, 'webhook ' + res.status);
+    await p.waitForSelector('.msg--operator:has-text("Раджу DELTA 2 <b>")', { timeout: 8000 });
+    const bad = await fetch(`${BASE}/api/telegram/webhook`, { method: 'POST', body: '{}' });
+    assert(bad.status === 403, 'webhook без секрету має бути 403');
+    await p.close();
+  });
+
+  await step('Адмінка: захист, вхід, зміна ціни, новий товар, фото', async () => {
+    assert((await fetch(`${BASE}/api/admin/products`)).status === 401, 'без входу має бути 401');
+    const p = await newPage();
+    await p.goto(BASE + '/admin/');
+    await p.fill('#pwd', 'wrong');
+    await p.click('.js-login button');
+    await p.waitForSelector('text=Невірний пароль');
+    await p.fill('#pwd', PASS);
+    await p.click('.js-login button');
+    await p.waitForSelector('.js-rows tr[data-id]');
+    const price = p.locator('.js-rows tr[data-id="1"] [data-field=price]');
+    await price.fill('31 000');
+    await price.press('Enter');
+    await p.waitForTimeout(600);
+    const prod = await (await fetch(`${BASE}/api/products/ecoflow-delta-2`)).json();
+    assert(prod.product.price === 31000, 'ціна не збереглась: ' + prod.product.price);
+
+    await p.click('.js-new');
+    await p.fill('#e-name', 'Тестова станція E2E');
+    await p.fill('#e-price', '12345');
+    await p.fill('#e-cap', '500');
+    // PNG 4x4
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAD0lEQVR4nGNgWOCGQMRxAHGjDmE+jgz8AAAAAElFTkSuQmCC', 'base64');
+    await p.setInputFiles('.js-upload', { name: 'a.png', mimeType: 'image/png', buffer: png });
+    await p.waitForSelector('.js-images figure img[src^="/img/"]', { timeout: 8000 });
+    await p.click('.js-editor [type=submit]');
+    await p.waitForSelector('text=Товар додано');
+    const created = await (await fetch(`${BASE}/api/products/testova-stantsiia-e2e`)).json();
+    assert(created.product && created.product.images[0].startsWith('/img/'), 'товар/фото не створено');
+    assert((await fetch(BASE + created.product.images[0])).ok, 'фото не віддається');
+    await p.close();
+  });
+
+  await step('Мобільна версія без горизонтального скролу', async () => {
+    const p = await newPage({ width: 360, height: 780 });
+    for (const url of ['/', '/product.html?slug=bluetti-ac180']) {
+      await p.goto(BASE + url, { waitUntil: 'networkidle' });
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert(overflow <= 0, `${url}: горизонтальний скрол ${overflow}px`);
+    }
+    await p.close();
+  });
+
+  await step('Без помилок JS у консолі', async () => {
+    assert(!errors.length, errors.join('\n'));
+  });
+} finally {
+  await browser.close();
+  dev.kill('SIGTERM');
+  tg.close();
+  rmSync(persist, { recursive: true, force: true });
+}
+
+const failed = results.filter((r) => r[0] === '✗');
+console.log(`\n${results.length - failed.length}/${results.length} пройдено`);
+if (failed.length) { if (process.env.DEBUG) console.log(devLog.slice(-3000)); process.exit(1); }
+process.exit(0);

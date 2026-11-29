@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#221f1f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <title>Зарядна станція — ВольтМаркет</title>
+  <meta name="description" content="Характеристики, ціна та наявність зарядної станції. Доставка по Україні, офіційна гарантія.">
+</head>
+<body>
+  <a class="sr-only" href="#main">Перейти до вмісту</a>
+  <header class="header">
+    <div class="container">
+      <div class="header__row">
+        <button class="btn catalog-btn js-menu" aria-label="Каталог товарів"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#menu"/></svg><span>Каталог</span></button>
+        <a class="logo" href="/" aria-label="ВольтМаркет — на головну"><span class="logo__mark"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg></span><span class="logo__text">Вольт<b>Маркет</b></span></a>
+        <form class="search" action="/" role="search">
+          <input name="q" type="search" placeholder="Я шукаю… наприклад, EcoFlow або 1000 Вт·год" aria-label="Пошук товарів">
+          <button type="submit">Знайти</button>
+        </form>
+        <div class="header__contact"><a data-setting="phone" href="tel:">+380 00 000 00 00</a><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
+        <div class="header__actions">
+          <button class="icon-btn js-callback" aria-label="Замовити дзвінок"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg></button>
+          <button class="icon-btn js-chat-open" aria-label="Чат з консультантом"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#chat"/></svg></button>
+          <button class="icon-btn js-cart-open" aria-label="Кошик"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#cart"/></svg><b class="badge js-cart-count" hidden>0</b></button>
+        </div>
+      </div>
+      <div class="header__search-mobile">
+        <form class="search" action="/" role="search">
+          <input name="q" type="search" placeholder="Пошук станцій і панелей" aria-label="Пошук товарів">
+          <button type="submit" aria-label="Знайти"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/img/icons.svg#search"/></svg></button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="page">
+    <div class="container js-product">
+      <div class="pdp">
+        <div class="panel"><div class="gallery__main skeleton"></div></div>
+        <div class="panel"><div class="skeleton" style="height:32px;width:70%"></div><div class="skeleton" style="height:120px;margin-top:20px"></div></div>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__grid">
+        <div>
+          <a class="logo" href="/"><span class="logo__mark"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg></span><span class="logo__text">Вольт<b>Маркет</b></span></a>
+          <p>Зарядні станції, сонячні панелі та аксесуари для автономного живлення. Офіційна гарантія, доставка по всій Україні.</p>
+        </div>
+        <div>
+          <h3>Покупцям</h3>
+          <ul>
+            <li><a href="/?cat=stations#catalog">Зарядні станції</a></li>
+            <li><a href="/?cat=solar#catalog">Сонячні панелі</a></li>
+            <li><a href="/#consult">Допомога з вибором</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Контакти</h3>
+          <ul>
+            <li><a data-setting="phone" href="tel:">+380 00 000 00 00</a></li>
+            <li><a data-setting="email" href="mailto:">info@example.com</a></li>
+            <li><span data-setting="hours">Пн–Нд 9:00–20:00</span></li>
+            <li><a data-tg-link hidden href="#" target="_blank" rel="noopener">Telegram</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">© <span id="year">2026</span> ВольтМаркет. Ціни вказані в гривнях з ПДВ.</div>
+    </div>
+  </footer>
+  <script type="module" src="/assets/js/product.js"></script>
+</body>
+</html>

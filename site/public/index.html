@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#221f1f">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <title>ВольтМаркет — зарядні станції EcoFlow, BLUETTI, Anker з доставкою по Україні</title>
+  <meta name="description" content="Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Допомога з вибором, доставка по Україні, офіційна гарантія.">
+  <link rel="preload" href="/api/products" as="fetch" crossorigin>
+</head>
+<body>
+  <a class="sr-only" href="#main">Перейти до вмісту</a>
+  <header class="header">
+    <div class="container">
+      <div class="header__row">
+        <button class="btn catalog-btn js-menu" aria-label="Каталог товарів"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#menu"/></svg><span>Каталог</span></button>
+        <a class="logo" href="/" aria-label="ВольтМаркет — на головну"><span class="logo__mark"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg></span><span class="logo__text">Вольт<b>Маркет</b></span></a>
+        <form class="search" action="/" role="search">
+          <input name="q" type="search" placeholder="Я шукаю… наприклад, EcoFlow або 1000 Вт·год" aria-label="Пошук товарів">
+          <button type="submit">Знайти</button>
+        </form>
+        <div class="header__contact"><a data-setting="phone" href="tel:">+380 00 000 00 00</a><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
+        <div class="header__actions">
+          <button class="icon-btn js-callback" aria-label="Замовити дзвінок"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg></button>
+          <button class="icon-btn js-chat-open" aria-label="Чат з консультантом"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#chat"/></svg></button>
+          <button class="icon-btn js-cart-open" aria-label="Кошик"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#cart"/></svg><b class="badge js-cart-count" hidden>0</b></button>
+        </div>
+      </div>
+      <div class="header__search-mobile">
+        <form class="search" action="/" role="search">
+          <input name="q" type="search" placeholder="Пошук станцій і панелей" aria-label="Пошук товарів">
+          <button type="submit" aria-label="Знайти"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/img/icons.svg#search"/></svg></button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="page">
+    <div class="container">
+      <div class="layout">
+        <aside class="sidebar" aria-label="Категорії">
+          <ul class="cat-list js-cats"></ul>
+          <div class="sidebar__info">Допоможемо з вибором<strong><a data-setting="phone" href="tel:">+380 00 000 00 00</a></strong><button class="btn btn-outline btn-block js-callback">Передзвоніть мені</button></div>
+        </aside>
+        <div>
+          <section class="js-home">
+            <div class="hero">
+              <div class="hero__body">
+                <span class="hero__tag"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg>Відключення? У вас буде світло</span>
+                <h1>Зарядні станції, які <em>тримають дім</em> без світла</h1>
+                <p>Роутер, холодильник, котел і ноутбук працюють, поки немає електрики. Допоможемо підібрати ємність під ваші прилади — безкоштовно.</p>
+                <div class="hero__cta">
+                  <a class="btn btn-primary btn-lg" href="#catalog">Обрати станцію</a>
+                  <button class="btn btn-outline btn-lg js-chat-open">Запитати консультанта</button>
+                </div>
+              </div>
+              <div class="hero__art" aria-hidden="true"><img src="/assets/img/demo/station-dark.svg" alt="" width="330" height="330" fetchpriority="high"></div>
+            </div>
+            <div class="perks">
+              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#truck"/></svg><div><strong>Доставка 1–2 дні</strong>Новою поштою по Україні</div></div>
+              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#shield"/></svg><div><strong>Офіційна гарантія</strong>від 2 до 5 років</div></div>
+              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#card"/></svg><div><strong>Оплата при отриманні</strong>або карткою онлайн</div></div>
+              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#headset"/></svg><div><strong>Підбір під прилади</strong>консультація безкоштовно</div></div>
+            </div>
+            <section class="section" aria-labelledby="hits-title">
+              <div class="section__head"><h2 class="section__title" id="hits-title">Хіти продажів</h2></div>
+              <div class="grid js-hits"></div>
+            </section>
+          </section>
+
+          <section class="section" id="catalog" aria-labelledby="catalog-title">
+            <div class="section__head">
+              <h2 class="section__title" id="catalog-title">Каталог</h2>
+              <div class="toolbar">
+                <select class="select js-brand" aria-label="Бренд"><option value="">Усі бренди</option></select>
+                <select class="select js-sort" aria-label="Сортування">
+                  <option value="popular">За популярністю</option>
+                  <option value="cheap">Від дешевих</option>
+                  <option value="expensive">Від дорогих</option>
+                  <option value="capacity">За ємністю</option>
+                </select>
+              </div>
+            </div>
+            <div class="toolbar js-chips" style="margin-bottom:14px" role="group" aria-label="Категорія"></div>
+            <p class="results-note js-note" hidden></p>
+            <div class="grid js-grid" aria-live="polite"></div>
+          </section>
+
+          <section class="consult" id="consult" aria-labelledby="consult-title">
+            <div class="consult__text">
+              <h2 id="consult-title">Не знаєте, яку станцію обрати?</h2>
+              <p>Розкажіть, що хочете живити під час відключень — порахуємо потрібну ємність і запропонуємо 2–3 варіанти під ваш бюджет.</p>
+              <ul>
+                <li><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#check"/></svg>Передзвонимо протягом 15 хвилин</li>
+                <li><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#check"/></svg>Без навʼязування — лише чесний підбір</li>
+                <li><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#check"/></svg>Підкажемо, як підключити до котла чи інвертора</li>
+              </ul>
+            </div>
+            <form class="js-consult-form" data-kind="consult" novalidate>
+              <div class="field"><label for="c-name">Ваше імʼя</label><input class="input" id="c-name" name="name" autocomplete="name" maxlength="80" placeholder="Олександр"></div>
+              <div class="field"><label for="c-phone">Телефон *</label><input class="input" id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="067 123 45 67"></div>
+              <div class="field"><label for="c-comment">Що плануєте живити?</label><textarea class="textarea" id="c-comment" name="comment" maxlength="1000" placeholder="Наприклад: роутер, холодильник, газовий котел"></textarea></div>
+              <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+              <div class="form-error" role="alert"></div>
+              <button class="btn btn-primary btn-lg" type="submit">Отримати підбір</button>
+              <p class="form-note">Натискаючи кнопку, ви погоджуєтеся на обробку контактних даних для звʼязку з вами.</p>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="container">
+      <div class="footer__grid">
+        <div>
+          <a class="logo" href="/"><span class="logo__mark"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg></span><span class="logo__text">Вольт<b>Маркет</b></span></a>
+          <p>Зарядні станції, сонячні панелі та аксесуари для автономного живлення. Офіційна гарантія, доставка по всій Україні.</p>
+        </div>
+        <div>
+          <h3>Покупцям</h3>
+          <ul>
+            <li><a href="/?cat=stations#catalog">Зарядні станції</a></li>
+            <li><a href="/?cat=solar#catalog">Сонячні панелі</a></li>
+            <li><a href="/#consult">Допомога з вибором</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Контакти</h3>
+          <ul>
+            <li><a data-setting="phone" href="tel:">+380 00 000 00 00</a></li>
+            <li><a data-setting="email" href="mailto:">info@example.com</a></li>
+            <li><span data-setting="hours">Пн–Нд 9:00–20:00</span></li>
+            <li><a data-tg-link hidden href="#" target="_blank" rel="noopener">Telegram</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">© <span id="year">2026</span> ВольтМаркет. Ціни вказані в гривнях з ПДВ.</div>
+    </div>
+  </footer>
+  <script type="module" src="/assets/js/home.js"></script>
+</body>
+</html>

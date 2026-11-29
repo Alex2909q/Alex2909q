@@ -1,0 +1,356 @@
+import { CATEGORIES, $, $$, esc, money, toast, productUrl, fallbackImg } from './common.js';
+
+// ---------- API з CSRF-заголовком ----------
+async function api(path, { method = 'GET', body, raw, type } = {}) {
+  const headers = { 'x-requested-with': 'voltmarket' };
+  if (body) headers['content-type'] = 'application/json';
+  if (raw) headers['content-type'] = type;
+  const res = await fetch(path, { method, headers, body: raw || (body ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/admin/login') { showLogin(); throw new Error('Сесія завершилась — увійдіть знову'); }
+  if (!res.ok) throw new Error(data.error || `Помилка ${res.status}`);
+  return data;
+}
+
+let products = [];
+const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
+
+// ---------- Вхід ----------
+function showLogin(msg) {
+  $('#app').hidden = true;
+  $('#login').hidden = false;
+  if (msg) $('.js-login .form-error').textContent = msg;
+  setTimeout(() => $('#pwd').focus(), 30);
+}
+$('.js-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('.js-login .form-error');
+  const btn = e.target.querySelector('button');
+  btn.disabled = true; err.textContent = '';
+  try {
+    await api('/api/admin/login', { method: 'POST', body: { password: $('#pwd').value } });
+    $('#pwd').value = '';
+    start();
+  } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
+});
+$('.js-logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST' }).catch(() => {}); showLogin(); });
+
+// ---------- Вкладки ----------
+function setTab(tab) {
+  $$('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+  history.replaceState(null, '', `#${tab}`);
+  if (tab === 'inbox') loadInbox();
+  if (tab === 'settings') loadSettings();
+}
+$$('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+// ---------- Товари ----------
+async function loadProducts() {
+  products = (await api('/api/admin/products')).products;
+  renderRows();
+  $('#brands').innerHTML = [...new Set(products.map((p) => p.brand).filter(Boolean))].map((b) => `<option value="${esc(b)}">`).join('');
+}
+
+function renderRows() {
+  const q = $('.js-filter').value.trim().toLowerCase();
+  const list = products.filter((p) => !q || `${p.name} ${p.brand}`.toLowerCase().includes(q));
+  $('.js-rows').innerHTML = list.length ? list.map((p) => `
+    <tr data-id="${p.id}" class="${p.visible ? '' : 'is-hidden'}">
+      <td><img src="${esc(p.images[0] || fallbackImg)}" alt="" loading="lazy"></td>
+      <td><a href="#" class="name js-edit">${esc(p.name)}</a><span class="sub">${esc(catName(p.category))}${p.brand ? ' · ' + esc(p.brand) : ''}${p.is_hit ? ' · Хіт' : ''}</span></td>
+      <td><input class="input js-inline" data-field="price" inputmode="numeric" value="${p.price}" aria-label="Ціна ${esc(p.name)}"></td>
+      <td><input class="input js-inline" data-field="old_price" inputmode="numeric" value="${p.old_price ?? ''}" placeholder="—" aria-label="Стара ціна ${esc(p.name)}"></td>
+      <td><label class="switch" title="Є в наявності"><input type="checkbox" class="js-toggle" data-field="in_stock" ${p.in_stock ? 'checked' : ''} aria-label="Наявність ${esc(p.name)}"><span></span></label></td>
+      <td><label class="switch" title="Показувати на сайті"><input type="checkbox" class="js-toggle" data-field="visible" ${p.visible ? 'checked' : ''} aria-label="Показувати ${esc(p.name)}"><span></span></label></td>
+      <td><button class="icon-btn js-edit" style="color:var(--muted)" aria-label="Редагувати ${esc(p.name)}"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#chevron"/></svg></button></td>
+    </tr>`).join('') : `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted)">${q ? 'Нічого не знайдено' : 'Товарів ще немає — натисніть «Додати товар»'}</td></tr>`;
+}
+
+async function patch(id, fields, input) {
+  try {
+    const { product } = await api(`/api/admin/products/${id}`, { method: 'PUT', body: fields });
+    const i = products.findIndex((p) => p.id === id);
+    products[i] = product;
+    if (input) {
+      if (input.dataset.field) input.value = product[input.dataset.field] ?? '';
+      input.classList.add('is-saved');
+      setTimeout(() => input.classList.remove('is-saved'), 900);
+    }
+    return product;
+  } catch (e) {
+    toast(e.message, 'error');
+    renderRows();
+    return null;
+  }
+}
+
+$('.js-rows').addEventListener('change', (e) => {
+  const t = e.target;
+  const id = Number(t.closest('tr').dataset.id);
+  if (t.classList.contains('js-inline')) {
+    const p = products.find((x) => x.id === id);
+    const value = t.value.replace(/\s/g, '');
+    if (String(p[t.dataset.field] ?? '') === value) return;
+    patch(id, { [t.dataset.field]: value }, t).then((np) => {
+      if (np && t.dataset.field === 'old_price' && value && !np.old_price) toast('Стара ціна має бути більшою за поточну — знижку прибрано', 'error');
+    });
+  }
+  if (t.classList.contains('js-toggle')) {
+    patch(id, { [t.dataset.field]: t.checked }).then((np) => { if (np) t.closest('tr').classList.toggle('is-hidden', !np.visible); });
+  }
+});
+$('.js-rows').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('js-inline')) e.target.blur(); });
+$('.js-rows').addEventListener('click', (e) => {
+  const edit = e.target.closest('.js-edit');
+  if (!edit) return;
+  e.preventDefault();
+  openEditor(products.find((p) => p.id === Number(edit.closest('tr').dataset.id)));
+});
+$('.js-filter').addEventListener('input', renderRows);
+$('.js-new').addEventListener('click', () => openEditor(null));
+
+// ---------- Редактор ----------
+const editor = $('#editor');
+const form = $('.js-editor');
+let editing = null;
+let images = [];
+$('#e-category').innerHTML = CATEGORIES.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+editor.addEventListener('click', (e) => { if (e.target === editor) editor.close(); });
+$('[data-close]', editor).addEventListener('click', () => editor.close());
+
+function specRow([k, v] = ['', '']) {
+  return `<div class="spec-row"><input class="input" placeholder="Назва, напр. Ресурс" value="${esc(k)}" aria-label="Назва характеристики"><input class="input" placeholder="Значення, напр. 3000 циклів" value="${esc(v)}" aria-label="Значення"><button type="button" aria-label="Видалити рядок">✕</button></div>`;
+}
+$('.js-specs').addEventListener('click', (e) => { if (e.target.closest('button')) e.target.closest('.spec-row').remove(); });
+$('.js-add-spec').addEventListener('click', () => { $('.js-specs').insertAdjacentHTML('beforeend', specRow()); $('.js-specs .spec-row:last-child input').focus(); });
+
+function renderImages() {
+  $('.js-images').innerHTML = images.map((src, i) => `
+    <figure>${i === 0 ? '<span class="main-label">Головне</span>' : ''}<img src="${esc(src)}" alt="">
+      <div class="img-actions">
+        ${i > 0 ? `<button type="button" data-left="${i}" aria-label="Зробити раніше">←</button>` : '<span></span>'}
+        <button type="button" data-remove="${i}" aria-label="Видалити фото">✕</button>
+      </div></figure>`).join('');
+}
+$('.js-images').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.remove) images.splice(Number(b.dataset.remove), 1);
+  if (b.dataset.left) { const i = Number(b.dataset.left); [images[i - 1], images[i]] = [images[i], images[i - 1]]; }
+  renderImages();
+});
+
+function openEditor(p) {
+  editing = p;
+  form.reset();
+  $('.form-error', form).textContent = '';
+  $('#editor-title').textContent = p ? 'Редагування товару' : 'Новий товар';
+  const v = p || { category: 'stations', in_stock: true, visible: true, is_hit: false, sort: 100, specs: [], images: [] };
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    if (el.type === 'checkbox') el.checked = Boolean(v[el.name]);
+    else el.value = v[el.name] ?? '';
+  }
+  images = [...(v.images || [])];
+  renderImages();
+  $('.js-specs').innerHTML = (v.specs || []).map(specRow).join('') || specRow();
+  $('.js-delete').hidden = !p;
+  const view = $('.js-view');
+  view.hidden = !p;
+  if (p) view.href = productUrl(p);
+  editor.showModal();
+  editor.querySelector('.drawer__body').scrollTop = 0;
+  if (!p) setTimeout(() => $('#e-name').focus(), 50);
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('.form-error', form);
+  const data = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    data[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+  }
+  if (!data.name) { err.textContent = 'Вкажіть назву'; $('#e-name').focus(); return; }
+  if (!/^\d[\d\s]*$/.test(data.price)) { err.textContent = 'Вкажіть ціну цілим числом, напр. 37999'; $('#e-price').focus(); return; }
+  data.price = data.price.replace(/\s/g, '');
+  data.old_price = data.old_price.replace(/\s/g, '');
+  if (!data.slug) delete data.slug;
+  data.images = images;
+  data.specs = $$('.js-specs .spec-row').map((r) => $$('input', r).map((i) => i.value.trim())).filter(([k, val]) => k && val);
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true; err.textContent = '';
+  try {
+    if (editing) await api(`/api/admin/products/${editing.id}`, { method: 'PUT', body: data });
+    else await api('/api/admin/products', { method: 'POST', body: data });
+    editor.close();
+    toast(editing ? 'Збережено' : 'Товар додано');
+    loadProducts();
+  } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
+});
+
+$('.js-delete').addEventListener('click', async () => {
+  if (!editing || !confirm(`Видалити «${editing.name}»? Цю дію не можна скасувати. Щоб тимчасово сховати товар, вимкніть «Показувати на сайті».`)) return;
+  try {
+    await api(`/api/admin/products/${editing.id}`, { method: 'DELETE' });
+    editor.close();
+    toast('Товар видалено');
+    loadProducts();
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+
+// ---------- Завантаження фото (стиснення в браузері) ----------
+async function compress(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error(`Не вдалося прочитати «${file.name}»`);
+  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  for (const [type, q] of [['image/webp', 0.84], ['image/jpeg', 0.84], ['image/jpeg', 0.7]]) {
+    const blob = await new Promise((r) => canvas.toBlob(r, type, q));
+    if (blob && blob.type === type && blob.size < 1.7 * 1024 * 1024) return blob;
+  }
+  throw new Error(`«${file.name}» завелике навіть після стиснення`);
+}
+async function uploadFiles(files) {
+  const label = $('.js-upload-label');
+  const list = [...files].filter((f) => f.type.startsWith('image/')).slice(0, 12 - images.length);
+  for (const [i, f] of list.entries()) {
+    label.textContent = `Завантаження ${i + 1} з ${list.length}…`;
+    try {
+      const blob = await compress(f);
+      const { url } = await api('/api/admin/upload', { method: 'POST', raw: blob, type: blob.type });
+      images.push(url);
+      renderImages();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  label.textContent = '+ Завантажити фото';
+}
+const uploadInput = $('.js-upload');
+uploadInput.addEventListener('change', () => { uploadFiles(uploadInput.files); uploadInput.value = ''; });
+const drop = $('.upload');
+drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); uploadInput.click(); } });
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('is-drag'));
+drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-drag'); uploadFiles(e.dataTransfer.files); });
+
+// ---------- CSV ----------
+const CSV_COLS = ['slug', 'name', 'brand', 'category', 'price', 'old_price', 'in_stock', 'visible', 'capacity_wh', 'power_w', 'battery', 'weight_kg', 'short'];
+$('.js-export').addEventListener('click', () => {
+  const cell = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const rows = [CSV_COLS.join(';'), ...products.map((p) => CSV_COLS.map((c) => cell(typeof p[c] === 'boolean' ? Number(p[c]) : p[c])).join(';'))];
+  const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `voltmarket-products-${new Date().toISOString().slice(0, 10)}.csv` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const d = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows = [];
+  let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === d) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  const [head, ...body] = rows.filter((r) => r.some((x) => x.trim()));
+  if (!head) return [];
+  const keys = head.map((h) => h.trim().toLowerCase());
+  return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()]).filter(([k]) => CSV_COLS.includes(k))));
+}
+$('.js-import').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const rows = parseCsv(await file.text());
+    if (!rows.length) throw new Error('У файлі немає рядків з даними');
+    if (!confirm(`Імпортувати ${rows.length} рядк(ів)? Товари з існуючим slug буде оновлено, нові — створено.`)) return;
+    const res = await api('/api/admin/import', { method: 'POST', body: { rows } });
+    toast(`Оновлено: ${res.updated}, створено: ${res.created}${res.errors.length ? `, помилок: ${res.errors.length}` : ''}`, res.errors.length ? 'error' : 'ok');
+    if (res.errors.length) alert('Помилки імпорту:\n' + res.errors.join('\n'));
+    loadProducts();
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+
+// ---------- Заявки та чати ----------
+const KIND = { callback: ['Дзвінок', ''], consult: ['Підбір', ''], order: ['Замовлення', 'warn'], quick: ['1 клік', 'warn'] };
+const fmtTime = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+async function loadInbox() {
+  try {
+    const { leads, chats } = await api('/api/admin/inbox');
+    $('.js-leads').innerHTML = leads.length ? leads.map((l) => `
+      <article class="item">
+        <div class="item__head"><span class="pill ${KIND[l.kind]?.[1] === 'warn' ? 'pill--warn' : ''}">${KIND[l.kind]?.[0] || l.kind} #${l.id}</span><b>${esc(l.name || 'Без імені')}</b><a href="tel:${esc(l.phone)}">${esc(l.phone)}</a><time>${fmtTime(l.created_at)}</time></div>
+        ${l.items.length ? `<ul>${l.items.map((i) => `<li>${esc(i.name)} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join('')}</ul><p><b>Разом: ${money(l.total)}</b></p>` : ''}
+        ${l.comment ? `<p>${esc(l.comment)}</p>` : ''}
+        ${l.tg_sent ? '' : '<p class="muted">⚠️ Не надіслано в Telegram (бот не налаштований)</p>'}
+      </article>`).join('') : '<p class="muted">Заявок поки немає.</p>';
+    $('.js-chats').innerHTML = chats.length ? chats.map((c) => `
+      <article class="item">
+        <div class="item__head"><span class="pill">Чат #${c.id}</span><b>${esc(c.name || c.contact || 'Відвідувач')}</b>${c.name && c.contact ? `<span class="muted">${esc(c.contact)}</span>` : ''}<time>${c.last_at ? fmtTime(c.last_at) : ''}</time></div>
+        <p>${c.last_sender === 'operator' ? '<span class="muted">Ви:</span> ' : ''}${esc(c.last_text || '')}</p>
+        <p class="muted">Повідомлень: ${c.count}${c.last_sender === 'visitor' ? ' · <b style="color:var(--sale)">очікує відповіді</b>' : ''}</p>
+      </article>`).join('') : '<p class="muted">Чатів поки немає.</p>';
+  } catch (e) { toast(e.message, 'error'); }
+}
+$('.js-refresh-inbox').addEventListener('click', loadInbox);
+
+// ---------- Налаштування ----------
+async function loadSettings() {
+  try {
+    const [s, me] = await Promise.all([api('/api/admin/settings'), api('/api/admin/me')]);
+    const f = $('.js-settings');
+    for (const k of Object.keys(s)) if (f.elements[k]) f.elements[k].value = s[k];
+    const t = me.telegram || {};
+    $('.js-tg-status').innerHTML = `
+      <span><i class="dot ${t.token ? 'dot--ok' : ''}"></i>TELEGRAM_BOT_TOKEN ${t.token ? 'задано' : 'не задано'}</span>
+      <span><i class="dot ${t.chat ? 'dot--ok' : ''}"></i>TELEGRAM_CHAT_ID ${t.chat ? 'задано' : 'не задано'}</span>`;
+  } catch (e) { toast(e.message, 'error'); }
+}
+$('.js-settings').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try { await api('/api/admin/settings', { method: 'PUT', body }); toast('Контакти збережено'); } catch (ex) { toast(ex.message, 'error'); }
+});
+$('.js-tg-setup').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  try {
+    const r = await api('/api/telegram/setup', { method: 'POST' });
+    toast(`Бот @${r.bot} підключено`);
+    if (r.hint) alert(r.hint);
+  } catch (ex) { toast(ex.message, 'error'); } finally { e.target.disabled = false; }
+});
+
+// ---------- Старт ----------
+async function start() {
+  $('#login').hidden = true;
+  $('#app').hidden = false;
+  await loadProducts().catch((e) => toast(e.message, 'error'));
+  const tab = location.hash.slice(1);
+  setTab(['products', 'inbox', 'settings'].includes(tab) ? tab : 'products');
+  api('/api/admin/inbox').then(({ chats }) => {
+    const waiting = chats.filter((c) => c.last_sender === 'visitor').length;
+    const b = $('.js-inbox-count');
+    b.textContent = waiting; b.hidden = !waiting;
+  }).catch(() => {});
+}
+
+api('/api/admin/me').then((me) => {
+  if (me.admin) start();
+  else showLogin(me.password_set ? '' : 'Адмінку ще не налаштовано: задайте ADMIN_PASSWORD у Cloudflare Pages → Settings → Variables.');
+}).catch(() => showLogin('Сервер недоступний'));
