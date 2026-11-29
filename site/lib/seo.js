@@ -5,7 +5,7 @@ import { ensureSchema, rowToProduct } from './core.js';
 import { loadSettings } from '../functions/api/settings.js';
 import {
   CATEGORIES, categoryById, categoryPath, productCard, specRows, money, discount, plural, esc, icon,
-  stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS, filterAndSort, SORTS, realPhone, realEmail, fitsHtml,
+  stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS, filterAndSort, SORTS, readFilters, isFiltering, panelFilterCount, filtersPanelHtml, realPhone, realEmail, fitsHtml,
 } from '../public/assets/js/shared.js';
 import { CATEGORY_CONTENT, LANDINGS, MIN_INDEXABLE, HOME_CONTENT, isIndexableLanding } from './catalog-pages.js';
 import { INFO_PAGES } from './info-pages.js';
@@ -81,7 +81,7 @@ export function fitTitle(core, { maxLen = 65 } = {}) {
 // ---------- Мета-теги ----------
 function headTags(base, s, { title, description, path, image, type = 'website', noindex = false, preload }) {
   const url = base + path;
-  const img = (isRaster(image) && abs(base, image)) || `${base}/assets/img/og.jpg`;
+  const img = (isRaster(image) && abs(base, image)) || `${base}/assets/img/og.jpg?v=2`;
   return [
     `<link rel="canonical" href="${esc(url)}">`,
     noindex ? '<meta name="robots" content="noindex, follow">' : '',
@@ -144,7 +144,7 @@ function siteLd(base, s) {
     alternateName: 'VoltMarket',
     url: `${base}/`,
     logo: `${base}/assets/img/logo-512.png`,
-    image: `${base}/assets/img/og.jpg`,
+    image: `${base}/assets/img/og.jpg?v=2`,
     ...(s.legal_name ? { legalName: s.legal_name } : {}),
     ...(phone ? { telephone: phone } : {}),
     ...(realEmail(s) ? { email: realEmail(s) } : {}),
@@ -255,14 +255,18 @@ function typePrefix(p) {
 export function productTitle(p) {
   if (p.seo_title) return p.seo_title;
   const cap = p.capacity_wh && p.category === 'stations' && !p.name.includes(String(p.capacity_wh)) ? ` ${p.capacity_wh} Вт·год` : '';
-  const core = `${typePrefix(p)}${p.name}${cap} — ціна ${money(p.price)}`;
+  const base = `${typePrefix(p)}${p.name}`;
+  const price = money(p.price);
+  // якщо задовго для видачі Google — спершу прибираємо слово «ціна», потім ємність
+  const variants = [`${base}${cap} — ціна ${price}`, `${base}${cap} — ${price}`, `${base} — ціна ${price}`, `${base} — ${price}`];
+  const core = variants.find((v) => v.length <= 65) || variants[variants.length - 1];
   return core.length + SITE_NAME.length + 3 <= 65 ? `${core} | ${SITE_NAME}` : core;
 }
 export function productDescription(p) {
   if (p.seo_description) return p.seo_description;
   const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(', ');
   const d = discount(p);
-  const tail = p.in_stock ? '✓ Офіційна гарантія ✓ Доставка 1–2 дні ✓ Оплата при отриманні' : 'Очікується — повідомимо про надходження.';
+  const tail = p.in_stock ? '✓ Доставка 1–2 дні ✓ Оплата при отриманні ✓ Підбір безкоштовно' : 'Очікується — повідомимо про надходження.';
   return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка −${d}%, ціна` : 'Ціна'} ${money(p.price)}. ${tail}`, 165);
 }
 
@@ -280,8 +284,7 @@ function reviewsHtml(p, reviews) {
 export const DELIVERY_HTML = `
       <ul class="info-list">
         <li>${icon('truck')}<span>Доставка Новою поштою 1–2 дні, відправка в день замовлення · <a href="/dostavka-i-oplata">умови</a></span></li>
-        <li>${icon('card')}<span>Оплата при отриманні, карткою або за рахунком для ФОП/ТОВ</span></li>
-        <li>${icon('shield')}<span>Офіційна гарантія виробника · <a href="/harantiia-i-povernennia">повернення 14 днів</a></span></li>
+        <li>${icon('card')}<span>Оплата при отриманні або карткою</span></li>
       </ul>`;
 
 export function productFits(p, all) {
@@ -305,6 +308,7 @@ function productBodyHtml(p, related, reviews, fits = []) {
           <div class="buy-box">
             <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
             <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
+            ${p.in_stock ? `<div class="buy-box__actions"><button class="btn btn-primary btn-lg js-buy">${icon('cart')}<span>Купити</span></button><button class="btn btn-outline btn-lg js-quick">Купити в 1 клік</button></div>` : '<button class="btn btn-outline btn-lg js-notify">Повідомити про наявність</button>'}
           </div>
           ${DELIVERY_HTML}
         </div>
@@ -364,6 +368,9 @@ export async function renderProduct({ request, env, params }) {
   return new Response(out.body, { headers: htmlHeaders(url) });
 }
 
+// Порожня сітка — та сама розмітка, що й у home.js
+const emptyHtml = (filtering) => `<div class="empty" style="grid-column:1/-1">${filtering ? 'Нічого не знайдено. Спробуйте інший запит або' : 'Зараз тут немає товарів.'} <button class="btn btn-ghost js-chat-open-inline" style="color:var(--brand)">${filtering ? 'запитайте консультанта' : 'Запитайте консультанта'}</button></div>`;
+
 // Головна, категорія, посадкова сторінка
 export async function renderListing({ request, env }, { kind, cat, landing }) {
   const url = new URL(request.url);
@@ -380,22 +387,25 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
     return new Response(page.body, { headers: htmlHeaders(url, { cache: 'no-store' }) });
   }
   const base = siteBase(env, url);
-  const isSearch = kind === 'home' && url.searchParams.has('q');
+  const isSearch = kind === 'home' && Boolean((url.searchParams.get('q') || '').trim());
   const category = cat ? categoryById(cat) : null;
   const content = cat ? CATEGORY_CONTENT[cat] : null;
   const baseList = landing ? all.filter(landing.filter) : cat ? all.filter((p) => p.category === cat) : all;
   // ті самі фільтри, що й у браузері, — щоб сітка не «стрибала» після завантаження JS
-  const q = kind === 'home' ? (url.searchParams.get('q') || '').trim().slice(0, 100) : '';
-  const brandParam = url.searchParams.get('brand') || '';
-  const brand = baseList.some((p) => p.brand === brandParam) ? brandParam : '';
-  const sort = SORTS.includes(url.searchParams.get('sort')) ? url.searchParams.get('sort') : 'popular';
-  const filtered = Boolean(q || brand || sort !== 'popular');
-  const list = filtered ? filterAndSort(baseList, { q, brand, sort }) : baseList;
+  const f = readFilters(url.searchParams, { withQuery: kind === 'home' });
+  if (!baseList.some((p) => p.brand === f.brand)) f.brand = '';
+  const { q, brand } = f;
+  const filtered = isFiltering(f) || f.sort !== 'popular';
+  const list = filtered ? filterAndSort(baseList, f) : baseList;
+  const showFilters = baseList.length >= 4;
+  const nPanel = panelFilterCount(f);
   const minPrice = baseList.length ? Math.min(...baseList.map((p) => p.price)) : 0;
   const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, all.filter((p) => p.category === c.id).length]));
   const n = baseList.length;
   const nWord = plural(n, ['модель', 'моделі', 'моделей']);
-  const brands = [...new Set(baseList.map((p) => p.brand).filter((b) => b && b !== 'Універсальний'))].slice(0, 4).join(', ');
+  const brandList = [...new Set(baseList.map((p) => p.brand).filter(Boolean))].sort();
+  const brands = brandList.filter((b) => b !== 'Універсальний').slice(0, 4).join(', ');
+
 
   let h1 = '';
   let title;
@@ -418,18 +428,18 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
     h1 = content.h1;
     path = `/${category.slug}`;
     title = fitTitle(`${content.h1} — купити${minPrice ? `, ціна від ${money(minPrice)}` : ''}`);
-    description = clip(`${category.name}${brands ? ` ${brands}` : ''}: ${n} ${nWord}${minPrice ? ` від ${money(minPrice)}` : ''}. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні.`, 165);
+    description = n === 0 ? clip(`${category.name} — зараз немає в наявності. Напишіть у чат — підберемо альтернативу, доставка 1–2 дні.`, 165) : clip(`${category.name}${brands ? ` ${brands}` : ''}: ${n} ${nWord}${minPrice ? ` від ${money(minPrice)}` : ''}. Підбір під ваші прилади, доставка 1–2 дні.`, 165);
     intro = content.intro;
     bodyHtml = content.body;
     faq = content.faq;
     crumbs = [['Головна', '/'], [category.name, path]];
   } else {
     path = '/';
-    title = `${SITE_NAME} — інтернет-магазин зарядних станцій і сонячних панелей`;
-    description = 'Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні, оплата при отриманні.';
+    title = `${SITE_NAME} — зарядні станції й акумулятори для дому`;
+    description = 'Портативні зарядні станції та акумулятори для дому під час відключень світла. Підбір під ваші прилади, доставка 1–2 дні, оплата при отриманні.';
   }
   if (isSearch) title = `Пошук: ${q} — ${SITE_NAME}`;
-  const noindex = isSearch || Boolean(landing && !isIndexableLanding(landing, all));
+  const noindex = isSearch || n === 0 || Boolean(landing && !isIndexableLanding(landing, all));
   const indexable = LANDINGS.filter((l) => isIndexableLanding(l, all));
   const head = headTags(base, s, { title, description, path, noindex });
   const ld = kind === 'home' ? siteLd(base, s) : breadcrumbLd(base, crumbs);
@@ -442,12 +452,29 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
   const hits = all.filter((p) => p.is_hit && p.in_stock).slice(0, 4);
 
   let rw = withSettings(new HTMLRewriter(), s)
+    .on('.js-filters-toggle', { element(e) {
+      if (!showFilters) return;
+      e.removeAttribute('hidden');
+      if (nPanel) e.setAttribute('aria-expanded', 'true');
+    } })
+    .on('.js-filters-count', { element(e) { if (nPanel) { e.removeAttribute('hidden'); e.setInnerContent(String(nPanel)); } } })
+    .on('.js-filters', { element(e) {
+      if (!showFilters) return;
+      e.setInnerContent(filtersPanelHtml(baseList, f), { html: true });
+      if (nPanel) e.removeAttribute('hidden');
+    } })
+    .on('.catalog-bar__sort', { element(e) { if (!baseList.length) e.setAttribute('hidden', ''); } })
+    .on('.js-sort option', { element(e) { if (e.getAttribute('value') === f.sort) e.setAttribute('selected', ''); } })
+    .on('.js-brand', { element(e) {
+      if (brandList.length < 2) e.setAttribute('hidden', '');
+      e.setInnerContent(`<option value="">Усі бренди</option>${brandList.map((b) => `<option${b === brand ? ' selected' : ''}>${esc(b)}</option>`).join('')}`, { html: true });
+    } })
     .on('title', { element(e) { e.setInnerContent(title); } })
     .on('meta[name="description"]', { element(e) { e.setAttribute('content', description); } })
     .on('head', { element(e) { e.append(`${head}\n  ${ld}\n`, { html: true }); } })
     .on('.js-cats', { element(e) { e.setInnerContent(categoryLinksHtml(landing ? 'stations' : cat, counts), { html: true }); } })
     .on('.js-chips', { element(e) { e.setInnerContent(chipsHtml, { html: true }); } })
-    .on('.js-grid', { element(e) { e.setInnerContent(list.length ? list.map((p, i) => productCard(p, kind === 'home' ? 99 : i)).join('') : `<div class="empty" style="grid-column:1/-1">${filtered ? 'Нічого не знайдено. Спробуйте інший запит або напишіть у чат.' : 'Зараз тут немає товарів. Напишіть у чат — підберемо альтернативу.'}</div>`, { html: true }); } })
+    .on('.js-grid', { element(e) { e.setInnerContent(list.length ? list.map((p, i) => productCard(p, kind === 'home' ? 99 : i)).join('') : emptyHtml(filtered), { html: true }); } })
     .on('.js-popular', { element(e) { e.setInnerContent(indexable.slice(0, 6).map((l) => `<li><a href="/zariadni-stantsii/${l.slug}">${esc(l.h1.replace('Зарядні станції', 'Станції'))}</a></li>`).join(''), { html: true }); } })
     .on('.js-note', {
       element(e) {
@@ -486,7 +513,7 @@ function helpCard(s) {
   const phone = realPhone(s);
   return `<aside class="panel help-card" aria-label="Звʼязатися з нами">
       <h2>Потрібна допомога?</h2>
-      <p>Підберемо станцію, підкажемо з доставкою чи гарантією.</p>
+      <p>Підберемо станцію, підкажемо з доставкою й оплатою.</p>
       ${phone ? `<a class="btn btn-outline btn-block" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${icon('phone')}${esc(phone)}</a>` : ''}
       <button class="btn btn-primary btn-block js-chat-open">${icon('chat')}Написати в чат</button>
       ${s.hours ? `<p class="muted">${esc(s.hours)}</p>` : ''}

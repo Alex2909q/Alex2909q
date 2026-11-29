@@ -434,8 +434,8 @@ async function loadInbox() {
     $('.js-chats').innerHTML = chats.length ? chats.map((c) => `
       <article class="item${c.last_sender === 'visitor' ? ' item--attention' : ''}">
         <div class="item__head"><span class="pill">Чат #${c.id}</span><b>${esc(c.name || c.contact || 'Відвідувач')}</b>${c.name && c.contact ? `<span class="muted">${esc(c.contact)}</span>` : ''}<time>${c.last_at ? fmtTime(c.last_at) : ''}</time></div>
-        <p>${c.last_sender === 'operator' ? '<span class="muted">Ви:</span> ' : ''}${esc(c.last_text || '')}</p>
-        <p class="muted">Повідомлень: ${c.count}${c.last_sender === 'visitor' ? ' · <b style="color:var(--sale)">очікує відповіді</b>' : ''}</p>
+        <p>${c.last_sender === 'operator' ? '<span class="muted">Ви:</span> ' : c.last_sender === 'bot' ? '<span class="muted">🤖 Бот:</span> ' : ''}${esc(c.last_text || '')}</p>
+        <p class="muted">Повідомлень: ${c.count}${c.mode === 'human' ? ' · 🙋 веде менеджер' : ''}${c.last_sender === 'visitor' ? ' · <b style="color:var(--sale)">очікує відповіді</b>' : ''}</p>
       </article>`).join('') : '<p class="muted">Чатів поки немає.</p>';
     const pending = reviews.filter((r) => !r.approved).length;
     $('.js-rev-count').textContent = pending;

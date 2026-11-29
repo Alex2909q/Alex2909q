@@ -11,3 +11,6 @@
 
 /assets/*
   Cache-Control: public, max-age=3600, must-revalidate
+
+/assets/js/*
+  Cache-Control: no-cache

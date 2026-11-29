@@ -4,7 +4,7 @@ import { handler, json } from '../../../lib/core.js';
 export const onRequestGet = handler(async ({ env }) => {
   const [leads, chats, reviews] = await env.DB.batch([
     env.DB.prepare('SELECT id, kind, name, phone, comment, items, total, page, tg_sent, created_at FROM leads ORDER BY id DESC LIMIT 200'),
-    env.DB.prepare(`SELECT s.id, s.name, s.contact, s.created_at,
+    env.DB.prepare(`SELECT s.id, s.name, s.contact, s.mode, s.created_at,
         (SELECT COUNT(*) FROM chat_messages m WHERE m.session_id = s.id) AS count,
         (SELECT text FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_text,
         (SELECT sender FROM chat_messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_sender,

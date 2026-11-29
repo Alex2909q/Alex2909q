@@ -90,8 +90,7 @@ function render(p, related = [], reviews = [], fits = []) {
         ${keySpecs.length ? `<div class="key-specs">${keySpecs.map(([k, v]) => `<div class="key-spec"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
         <ul class="info-list">
           <li>${icon('truck')}<span>Доставка Новою поштою 1–2 дні, відправка в день замовлення · <a href="/dostavka-i-oplata">умови</a></span></li>
-          <li>${icon('card')}<span>Оплата при отриманні, карткою або за рахунком для ФОП/ТОВ</span></li>
-          <li>${icon('shield')}<span>Офіційна гарантія виробника · <a href="/harantiia-i-povernennia">повернення 14 днів</a></span></li>
+          <li>${icon('card')}<span>Оплата при отриманні або карткою</span></li>
         </ul>
       </div>
     </div>
@@ -191,10 +190,11 @@ function render(p, related = [], reviews = [], fits = []) {
         return;
       }
       const hours = (p.capacity_wh * 0.85) / total; // ~85% ККД інвертора
-      const h = Math.floor(hours);
-      const m = Math.round((hours - h) * 60);
+      const mins = Math.round(hours * 60);
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
       const fridge = $('.calc__devices .chip[aria-pressed="true"][data-fridge]', root);
-      calc.innerHTML = `<b>≈ ${h ? `${h} год ` : ''}${m} хв</b>Навантаження ${total} Вт. Розрахунок орієнтовний${fridge ? ': холодильник працює циклами, тож реальний час буде більшим' : ' (з урахуванням ~15% втрат інвертора)'}.`;
+      calc.innerHTML = `<b>≈ ${h ? `${h} год` : ''}${h && m ? ' ' : ''}${m || !h ? `${m} хв` : ''}</b>Навантаження ${total} Вт. Розрахунок орієнтовний${fridge ? ': холодильник працює циклами, тож реальний час буде більшим' : ' (з урахуванням ~15% втрат інвертора)'}.${p.power_w ? '' : ' Максимальне навантаження залежить від потужності вашого інвертора.'}`;
     };
     $('.calc__devices', root).addEventListener('click', (e) => {
       const b = e.target.closest('.chip');

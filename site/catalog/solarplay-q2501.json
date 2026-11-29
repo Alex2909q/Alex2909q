@@ -1,0 +1,118 @@
+{
+  "slug": "solarplay-q2501",
+  "name": "SolarPlay Q2501",
+  "brand": "SolarPlay",
+  "category": "stations",
+  "price": 36900,
+  "capacity_wh": 2160,
+  "power_w": 2400,
+  "battery": "LiFePO4",
+  "weight_kg": 21.5,
+  "short": "LiFePO4 на 2160 Вт·год, 2400 Вт, заряд від мережі до 1100 Вт (≈1,5 год), 14 виходів, режим ДБЖ, вхід для сонячних панелей до 500 Вт.",
+  "description": "SolarPlay Q2501 — велика зарядна станція на 2160 Вт·год з вихідною потужністю 2400 Вт. Це автономний резерв для квартири чи приватного будинку: без пального, вихлопу та шуму двигуна. Її вистачить на цілу добу роботи роутера, холодильника, котла й освітлення під час відключень світла, а потужний інвертор дозволяє підключати й більш вимогливу техніку.\n\nЩо потягне (орієнтовно, 2160 Вт·год × 0,85):\n— роутер 15 Вт — близько 122 годин (понад 5 діб);\n— газовий котел (автоматика й насос) 100 Вт — близько 18 годин;\n— холодильник, у середньому 60 Вт — близько 30 годин;\n— ноутбук 60 Вт — близько 30 годин;\n— телевізор 100 Вт — близько 18 годин;\n— комп'ютер із монітором 200 Вт — близько 9 годин;\n— електричний чайник 1500 Вт — близько 1 години 10 хвилин сумарної роботи.\nРеальний час залежить від режиму роботи техніки та температури.\n\nГоловні переваги:\n— акумулятор LiFePO4: заявлений ресурс понад 3500 циклів;\n— 2400 Вт на виході, частота 50/60 Гц перемикається;\n— регульована потужність заряджання від мережі: 300, 500, 700, 900 або 1100 Вт — можна підібрати під слабку проводку чи генератор;\n— швидке заряджання: близько 1,5 години при 1100 Вт;\n— режим ДБЖ: при зникненні мережі станція автоматично переходить на батарею;\n— BMS і MCU для контролю батареї та захисту;\n— великий дисплей, LED-ліхтар, ручки для перенесення;\n— 14 виходів для одночасного підключення пристроїв.\n\nСпособи заряджання:\n— від розетки 230 В — до 1100 Вт;\n— від сонячних панелей — до 500 Вт (вхід XT90);\n— від автомобільного гнізда;\n— від генератора.\n\nПорти:\n— 2 розетки змінного струму 230 В;\n— USB-C: 1 × 100 Вт (PD) та 3 × 20 Вт;\n— USB-A: 2 × QC 3.0;\n— автомобільне гніздо 12 В / 10 А;\n— 2 × DC5521 12 В / 3 А;\n— XT60 12 В / 25 А.\n\nУ комплекті: зарядна станція, кабель заряджання від мережі, кабель для сонячних панелей MC4–XT90, інструкція.\n\nНовий, в заводській упаковці. Відправка Новою поштою по Україні.",
+  "specs": [
+    [
+      "Ємність",
+      "2160 Вт·год"
+    ],
+    [
+      "Тип батареї",
+      "LiFePO4 (LFP)"
+    ],
+    [
+      "Ресурс",
+      "Понад 3500 циклів"
+    ],
+    [
+      "Вихідна потужність",
+      "2400 Вт (номінальна), 50/60 Гц перемикається"
+    ],
+    [
+      "Розетки 230 В",
+      "2 шт. (європейська версія)"
+    ],
+    [
+      "USB-C",
+      "4 шт.: 1 × 100 Вт (PD), 3 × 20 Вт (PD)"
+    ],
+    [
+      "USB-A",
+      "2 шт., QC 3.0 (до 18 Вт)"
+    ],
+    [
+      "Інші виходи",
+      "Автомобільне гніздо 12 В / 10 А; 2 × DC5521 12 В / 3 А; XT60 12 В / 25 А"
+    ],
+    [
+      "Кількість виходів",
+      "14"
+    ],
+    [
+      "Заряд від мережі",
+      "До 1100 Вт (регулювання 300 / 500 / 700 / 900 / 1100 Вт), ≈1,5 год при 1100 Вт"
+    ],
+    [
+      "Сонячний вхід",
+      "До 500 Вт, вхід XT90, MPPT"
+    ],
+    [
+      "Заряд від авто / генератора",
+      "Так / так"
+    ],
+    [
+      "Режим ДБЖ (UPS)",
+      "Є, автоматичне перемикання на батарею"
+    ],
+    [
+      "Розширення",
+      "Додатково можна придбати складаний візок для Q2501"
+    ],
+    [
+      "Керування",
+      "Дисплей, кнопки та регулятор потужності заряду"
+    ],
+    [
+      "Захист",
+      "BMS + MCU"
+    ],
+    [
+      "Освітлення",
+      "LED-ліхтар"
+    ],
+    [
+      "Робоча температура",
+      "−10…+40 °C"
+    ],
+    [
+      "Вага",
+      "21,5 кг"
+    ],
+    [
+      "Розміри (Д × Ш × В)",
+      "395 × 285 × 319 мм"
+    ]
+  ],
+  "images": [
+    "1.jpg",
+    "2.jpg",
+    "3.jpg",
+    "5.jpg"
+  ],
+  "sources": [
+    "https://solarplay.net/en-eu/products/solarplay-q2501-portable-power-station-2400w-2160wh (official SolarPlay EU store: spec block, package contents, product images)",
+    "https://solarplay.net/en-eu/products/solarplay-q2501-portable-power-station-2400w-2160wh.json",
+    "https://solarplay.net/en-eu/products.json (official catalogue: only Q2501, Q2402, Q2402M, Q3600, Q100 exist - no Q2501M)",
+    "https://prom.ua/ua/p3270494149-zaryadnaya-stantsiya-solarplay.html (retailer, cross-check only)",
+    "https://prom.ua/ua/p3270239565-portativnaya-zaryadnaya-stantsiya.html (retailer, cross-check only)"
+  ],
+  "notes": [
+    "Q2501M: NOT found. The official SolarPlay catalogue (solarplay.net products.json) contains Q2501 (2400W/2160Wh), Q2402, Q2402M (2500W/2304Wh), Q3600, Q100 and a 'Folding Cart for Q2501/Q2402M'; Ukrainian marketplace searches for 'Q2501M' return no station. Q2501 kept; Q2402M is the different 2304 Wh unit.",
+    "Verified at the manufacturer: 2160 Wh / 2400 W, LFP, 3500+ cycles (one banner says 3000+ cycles to 80%), 21.5 kg, AC 50/60 Hz switchable, AC input 1100 W with 300-1100 W knob (1100 W = 1.5 h on the official banner), solar up to 500 W via XT90, car 12 V/10 A, XT60 12 V/25 A, 2x DC 12 V/3 A, 2x USB-A QC3.0, USB-C 1x100 W + 3x20 W, 14 outputs, working temperature -10..40 C, package = station + 1.5 m AC cable + 0.6 m MC4-XT90 solar cable + manuals.",
+    "CONFLICT AC sockets: official product photos/diagrams are the NEMA (US) version and say '4 AC outlets 2400 W'. Ukrainian retailers for the European version say 2 x 230 V Schuko, and the owner's earlier check (port diagram) also said 2. 2 used in text and specs. Image 6 (the port-overview banner) still says '4 AC OUTLETS' and shows US sockets - consider dropping it or crop it; no official EU rear-panel photo was found at the manufacturer.",
+    "CONFLICT UPS switchover: official page text says 'within 0.2 seconds', one banner says '<8 ms', another '80 milliseconds'. No figure is used in description/specs.",
+    "CONFLICT dimensions: official spec shows '5.39 x 11.22 x 12.56 inches' (inconsistent; 11.22 in = 285 mm and 12.56 in = 319 mm agree with retailers; the first value looks like a typo). Retailers give 395 x 285 x 319 mm - used.",
+    "NOT confirmed from the manufacturer (omitted): peak/surge power (retailers say 4800 W, some 5000 W), app control (one retailer says iOS/Android app), efficiency, charge time at lower power levels except what banners show, solar voltage range (retailer: 11.5-48 V).",
+    "Peak power omitted; capacity 2160 Wh matches the owner's earlier check. The USB-C and AC details match the earlier check except the AC count conflict above.",
+    "Photos: official solarplay.net, 1200x1500 (image 1, white background 3/4 view) and 1600x1600 (images 2-6). Images 3-6 are banners with English text; the unit pictured has US sockets on the rear panel."
+  ]
+}

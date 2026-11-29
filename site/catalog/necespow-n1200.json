@@ -1,0 +1,116 @@
+{
+  "slug": "necespow-n1200",
+  "name": "Necespow N1200",
+  "brand": "Necespow",
+  "category": "stations",
+  "price": 22500,
+  "capacity_wh": 1024,
+  "power_w": 1800,
+  "battery": "LiFePO4",
+  "weight_kg": 12.2,
+  "short": "LiFePO4 на 1024 Вт·год, 1800 Вт, швидкий заряд 0–100% за 65 хв від мережі (1300 Вт), 3 розетки 230 В, ДБЖ до 20 мс.",
+  "description": "Necespow N1200 — компактна зарядна станція на 1024 Вт·год із номінальною потужністю 1800 Вт. Вона замінює шумний бензиновий генератор під час відключень світла: працює без пального та вихлопу, тому її можна безпечно тримати в квартирі чи будинку. Підійде для роутера, холодильника, ноутбука, телевізора, автоматики газового котла, а також для дачі, кемпінгу та поїздок.\n\nЩо потягне (орієнтовно, 1024 Вт·год × 0,85):\n— роутер 15 Вт — близько 58 годин;\n— газовий котел (автоматика й насос) 100 Вт — близько 8,5 години;\n— холодильник, у середньому 60 Вт — близько 14 годин;\n— ноутбук 60 Вт — близько 14 годин;\n— телевізор 100 Вт — близько 8,5 години;\n— комп'ютер із монітором 200 Вт — близько 4 годин.\nРеальний час залежить від режиму роботи техніки та температури.\n\nГоловні переваги:\n— акумулятор LiFePO4: понад 3000 циклів заряджання, висока стійкість до нагріву й безпека;\n— дуже швидкий заряд від розетки: потужність до 1300 Вт, 0–80% за 50 хвилин, 0–100% за 65 хвилин;\n— зарядка без зовнішнього блока живлення — кабель підключається прямо в станцію;\n— режим ДБЖ: при зникненні мережі станція перемикається на батарею менш ніж за 20 мс;\n— заряджання під навантаженням: техніка працює, поки станція поповнює запас від розетки чи сонячних панелей;\n— чиста синусоїда на виході 230 В;\n— тиха робота: виробник заявляє рівень шуму до 30 дБ;\n— великий LED-ліхтар, LCD-дисплей із показом потужності та залишку часу роботи;\n— вага 12,2 кг, зручна ручка для перенесення.\n\nСпособи заряджання:\n— від розетки 230 В — до 1300 Вт;\n— від сонячних панелей (сумісна з панелями 100, 200 та 400 Вт; вбудований MPPT-контролер);\n— від автомобільного гнізда.\n\nПорти (10 одночасно):\n— 3 розетки змінного струму 230 В;\n— 2 × USB-C PD (до 100 Вт);\n— 2 × USB-A QC 3.0;\n— 2 × DC 12 В / 10 А;\n— автомобільне гніздо 12 В.\n\nНовий, в заводській упаковці. Відправка Новою поштою по Україні.",
+  "specs": [
+    [
+      "Ємність",
+      "1024 Вт·год"
+    ],
+    [
+      "Тип батареї",
+      "LiFePO4"
+    ],
+    [
+      "Ресурс",
+      "Понад 3000 циклів"
+    ],
+    [
+      "Вихідна потужність",
+      "1800 Вт (номінальна), чиста синусоїда"
+    ],
+    [
+      "Розетки 230 В",
+      "3 шт."
+    ],
+    [
+      "USB-C",
+      "2 шт., PD до 100 Вт"
+    ],
+    [
+      "USB-A",
+      "2 шт., QC 3.0"
+    ],
+    [
+      "Інші виходи",
+      "2 × DC 12 В / 10 А; автомобільне гніздо 12 В"
+    ],
+    [
+      "Заряд від мережі",
+      "До 1300 Вт: 0–80% за 50 хв, 0–100% за 65 хв"
+    ],
+    [
+      "Сонячний вхід",
+      "Так, MPPT; сумісна з панелями 100 / 200 / 400 Вт"
+    ],
+    [
+      "Заряд від авто",
+      "Так"
+    ],
+    [
+      "Час перемикання ДБЖ",
+      "Менш ніж 20 мс"
+    ],
+    [
+      "Заряджання під навантаженням",
+      "Підтримується (pass-through)"
+    ],
+    [
+      "Розширення",
+      "Не заявлено"
+    ],
+    [
+      "Керування",
+      "LCD-дисплей, кнопки"
+    ],
+    [
+      "Освітлення",
+      "LED-панель"
+    ],
+    [
+      "Рівень шуму",
+      "До 30 дБ (заявлено виробником)"
+    ],
+    [
+      "Вага",
+      "12,2 кг"
+    ],
+    [
+      "Розміри (Д × Ш × В)",
+      "333 × 216 × 260 мм"
+    ]
+  ],
+  "images": [
+    "1.jpg",
+    "2.jpg",
+    "3.jpg",
+    "5.jpg"
+  ],
+  "sources": [
+    "https://www.necespow.com/products/portable-power-station-1800w-for-camping-emergency-power-outdoor (official store, SKU N1200)",
+    "https://www.necespow.com/products.json (official catalogue JSON: product text, images)",
+    "https://www.necespow.com/pages/necespow-s2400-vs-n1200-ultimate-winter-home-backup-comparison-guide (official comparison page with N1200 spec matrix)",
+    "https://cdn.shopify.com/s/files/1/1015/7316/5425/files/main01.jpg ... main06.jpg (official product images)",
+    "https://prom.ua/ua/p3254258804-portativnaya-zaryadnaya-stantsiya.html (retailer, cross-check only)",
+    "https://prom.ua/ua/p3236087777-zaryadnaya-stantsiya-kvt.html (retailer, cross-check only)",
+    "https://prom.ua/ua/p3253516305-portativnaya-zaryadnaya-stantsiya.html (retailer, cross-check only)"
+  ],
+  "notes": [
+    "Verified at the manufacturer (necespow.com, SKU N1200): 1024 Wh, 1800 W rated, LiFePO4 3000+ cycles, 1300 W AC input (0-80% in 50 min, 0-100% in 65 min), 3x230V AC, 2x USB-C PD100W (image says 'PD100W & PD18W'), 2x USB-A QC3.0, 2x DC 12V/10A, 1x car 12V, pass-through charging, LCD display. Weight 12.2 kg, 33.3 (L) x 21.6 (W) x 26 (H) cm, noise <30 dB and UPS <20 ms come from the official product images (German-language banners), not from text.",
+    "CONFLICT capacity/power: older/other N1200 listings at Ukrainian retailers say 1102.5 Wh, rated 1500 W (N1200P 'Max 3000 W'); some say 1024 Wh/1800 W. The manufacturer's current N1200 is 1024 Wh / 1800 W - used.",
+    "CONFLICT peak power: retailers state 2600 W, 3000 W or 3600 W; the manufacturer does not publish a surge figure for N1200 -> left out. (The related 'necespow 2000W 1024Wh' product states 3000 W peak - it is a different listing.)",
+    "CONFLICT UPS: manufacturer comparison page marks UPS only as 'Support; pass-through charging supported' while the S2400 gets the 10 ms UPS; an official N1200 image states '<20 MS UPS' and one retailer also says 20 ms. Used '<20 ms'.",
+    "CONFLICT dimensions/weight: retailers give 359x222x297 mm / 12 kg and 335x220x230 mm / 12 kg; official image gives 12.2 kg and 33.3x21.6x26 cm - used the official.",
+    "NOT confirmed (omitted): solar input max power/voltage, operating temperature range, box contents, app control, peak power. The owner's description has no 'У комплекті' line for this reason.",
+    "Photos: only 6 official gallery images exist (necespow.com, 1166-1312 px wide, 1312-1500 px tall). Image 1 is a clean white-background render; images 2-6 are German-language marketing banners (ports, 65-min charging, weight/dimensions, UPS, <30 dB). A 7th official image is an AI-generated sunset render and was deliberately not used. The solar-bundle listing images contain panels and were not used.",
+    "Necespow shows 3 recessed Schuko-type sockets on all official renders; EU store text also says 3x 230V."
+  ]
+}

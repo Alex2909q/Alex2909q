@@ -181,3 +181,15 @@ select.input { padding-right: 8px; }
 }
 .settings .btn-ghost { box-shadow: inset 0 0 0 1px var(--line); justify-self: start; }
 .settings .panel h2 + .field, .settings .panel h2 + .hint { margin-top: -4px; }
+
+/* QA 29.11.2026 */
+.settings .panel, .settings .field { min-width: 0; }
+.settings input, .settings textarea, .settings select { min-width: 0; max-width: 100%; }
+.settings { overflow-wrap: anywhere; }
+
+/* QA2: довгі рядки без пробілів у заявках/чатах не розтягують сторінку; кнопки Telegram-блоку в межах картки */
+.inbox, .inbox * { min-width: 0; }
+.inbox { overflow-wrap: anywhere; word-break: break-word; }
+.settings .btn { max-width: 100%; white-space: normal; text-align: center; height: auto; min-height: 40px; }
+.settings .panel > *, .tg-status, .tg-status * { min-width: 0; max-width: 100%; }
+.tg-status { overflow-wrap: anywhere; }

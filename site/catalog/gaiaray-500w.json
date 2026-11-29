@@ -1,0 +1,108 @@
+{
+  "slug": "gaiaray-500w",
+  "name": "Gaiaray 500 Вт",
+  "brand": "Gaiaray",
+  "category": "stations",
+  "price": 9950,
+  "capacity_wh": 461,
+  "power_w": 500,
+  "battery": "LiFePO4",
+  "weight_kg": 5.9,
+  "short": "Компактна станція Gaiaray на 460,8 Вт·год і 500 Вт у білому корпусі, LiFePO4 (3000 циклів), чиста синусоїда 220 В, ДБЖ 10 мс, USB-C PD 45 Вт.",
+  "description": "Gaiaray 500 Вт — компактна зарядна станція у світлому корпусі на 460,8 Вт·год з акумулятором LiFePO4 і чистою синусоїдою на виході 220 В. Вона розрахована на техніку до 500 Вт: роутер, ноутбук, телевізор, світло, автоматику й насос газового котла. Для квартири це зручний резерв на випадок відключень світла без пального, вихлопу та шуму двигуна, а ще — розетка 220 В на дачі, в авто чи в поїздці.\n\nЩо потягне (орієнтовно, 460,8 Вт·год × 0,85):\n— роутер 15 Вт — близько 26 годин;\n— газовий котел (автоматика й насос) 100 Вт — близько 4 годин;\n— холодильник, у середньому 60 Вт — близько 6,5 години;\n— ноутбук 60 Вт — близько 6,5 години;\n— телевізор 100 Вт — близько 4 годин;\n— LED-лампа 10 Вт — близько 39 годин.\nСтанція розрахована на сумарне навантаження до 500 Вт: чайник, мікрохвильовка, обігрівач чи бойлер їй не під силу. Перед підключенням додайте споживання приладів і перевірте, що сума не перевищує 500 Вт. Реальний час залежить від режиму роботи техніки та температури.\n\nГоловні переваги:\n— акумулятор LiFePO4 із заявленим ресурсом 3000 циклів — безпечна й довговічна технологія;\n— чиста синусоїда 220 В ±15%, 50 Гц — безпечно для електроніки;\n— режим ДБЖ (UPS) з перемиканням за 10 мс — роутер і комп'ютер не перезавантажуються при відключенні;\n— вбудований контролер для сонячних панелей;\n— LCD-дисплей показує стан станції;\n— до 7 пристроїв одночасно;\n— заряджання й живлення техніки можна поєднувати: станція віддає енергію, поки поповнюється від мережі чи панелі;\n— корпус із ABS-пластику, ручка для перенесення, розміри 293 × 181 × 206 мм, вага близько 5,9 кг — станція легко переїжджає з кімнати в кімнату чи в багажник авто.\n\nСпособи заряджання:\n— від розетки 220 В через адаптер із комплекту — приблизно 6–7 годин;\n— від сонячної панелі (до 90 Вт) — за даними виробника, панель 70 Вт заряджає станцію приблизно за 5–9 годин залежно від освітлення.\n\nПорти:\n— 1 універсальна розетка 220 В, до 500 Вт;\n— USB-C PD 45 Вт;\n— USB-A QC 3.0;\n— USB-A 5 В / 2,4 А;\n— 3 × DC 12 В / 8 А.\n\nУ комплекті: зарядна станція, адаптер для заряджання, інструкція.\n\nНовий, в заводській упаковці. Відправка Новою поштою по Україні.",
+  "specs": [
+    [
+      "Модель",
+      "Gaiaray 500W (460,8 Вт·год); окремий код моделі виробник не вказує"
+    ],
+    [
+      "Колір",
+      "білий"
+    ],
+    [
+      "Ємність",
+      "460,8 Вт·год"
+    ],
+    [
+      "Тип батареї",
+      "LiFePO4"
+    ],
+    [
+      "Ресурс",
+      "3000 циклів"
+    ],
+    [
+      "Вихідна потужність",
+      "500 Вт, чиста синусоїда"
+    ],
+    [
+      "Розетки 230 В",
+      "1 шт., універсальна; 220 В ±15%, 50 Гц ±2 Гц"
+    ],
+    [
+      "USB-C",
+      "1 × PD 45 Вт"
+    ],
+    [
+      "USB-A",
+      "2 шт.: QC 3.0 та 5 В / 2,4 А"
+    ],
+    [
+      "Інші виходи",
+      "3 × DC 12 В / 8 А"
+    ],
+    [
+      "Заряд від мережі",
+      "Адаптер із комплекту, приблизно 6–7 год"
+    ],
+    [
+      "Сонячний вхід",
+      "Так, вбудований контролер; до 90 Вт (панель 70 Вт — приблизно 5–9 год)"
+    ],
+    [
+      "Режим ДБЖ (UPS)",
+      "Є, перемикання 10 мс"
+    ],
+    [
+      "Розширення",
+      "Не заявлено"
+    ],
+    [
+      "Керування",
+      "Кнопки, LCD-дисплей"
+    ],
+    [
+      "Корпус",
+      "ABS-пластик"
+    ],
+    [
+      "Сертифікація",
+      "CE, RoHS (за даними виробника також FCC, UL2743)"
+    ],
+    [
+      "Вага",
+      "≈ 5,9 кг"
+    ],
+    [
+      "Розміри (Д × Ш × В)",
+      "293 × 181 × 206 мм"
+    ]
+  ],
+  "images": [
+    "white/1.jpg",
+    "white/2.jpg",
+    "white/3.jpg",
+    "white/4.jpg",
+    "white/5.jpg",
+    "white/6.jpg"
+  ],
+  "sources": [
+    "https://www.aliexpress.com/item/1005012783744321.html (Gaiaray Battery EU Store — біла версія 500W 460.8Wh)",
+    "https://www.aliexpress.com/item/1005009594129565.html (official Gaiaray Power Global Store: 300W/500W, 256/460.8 Wh, specs, images, box contents)",
+    "https://gaiaray.net/power-stations/ (brand site that links to the same official AliExpress store 1103759025)",
+    "https://prom.ua/ua/p3247577243-zaryadnaya-stantsiya-gaiaray.html (retailer, cross-check only)",
+    "https://prom.ua/ua/p3174931302-portativna-zaryadna-stantsiya.html (retailer, cross-check only)",
+    "https://www.gaiaray.com (checked: unrelated B2B battery/ESS manufacturer, no portable stations)"
+  ],
+  "notes": "Власник продає білу версію. Фото й розміри (293×181×206 мм, 5,9 кг, ДБЖ 10 мс) — з лістингу Gaiaray Battery EU Store. Банер «5+1 Years Warranty» не взято. MODEL NAME: no alphanumeric model code could be confirmed for the 500 W unit. The official AliExpress listing is a combined '300W / 500W - 256 Wh / 460.8 Wh' product with Model Number field 'Portable Solar Power Bank'; the 500 W variant is labelled '500W 460WH 220V EU'. The only manual on the listing is for the 100 W EG-012. A third-party seller lists the 500 W unit as 'Yd0059' (unverified, not used). Name therefore set to 'Gaiaray 500 Вт (460,8 Вт·год)'. gaiaray.com is a different, B2B company; gaiaray.net is an affiliate-style brand site that only lists 100-300 W models and links to the AliExpress store. Verified at the official AliExpress store: 500 W / 460.8 Wh, LiFePO4, 3000 cycles, AC 220 V +-15% 50 Hz, universal socket, ABS shell, 271x172x228 mm, ports from the official banner (AC 500 W x1, DC 12V 8A x3, USB-C PD45W x1, USB 5V/2.4A x1, USB QC3.0 x1), recharge 5-9 h with a 70 W panel / 6-7 h from the wall, box = power station + charger + instructions. Official panel render shows 'DC input 15-22 V, 90 W max'. Retailers agree on all these numbers. CONFLICT weight: official listing 6.000 kg (probably shipping/gross); retailer 5.36 kg; a buyer review on AliExpress says 5.5 kg. weight_kg set to 6.0 per the 'prefer manufacturer' rule; spec row says 'близько 6 кг'. Consider 5.4 kg if you weigh a unit. NOT confirmed from the manufacturer (omitted): UPS switchover time (retailers say <10 ms), peak/surge power, noise (retailers: <45 dB), operating temperature (retailers: -10..+40 C), car charging, app/no-app, LED flashlight modes, efficiency >90%. 'Режим ДБЖ' is stated because the official listing title contains 'UPS'. capacity_wh is 461 (rounded from 460.8). Photos: only official AliExpress images were findable; all are exactly 1000x1000 px (the maximum the store serves - at, not above, the 1000 px target). Image 1 is the official '500W 460WH 220V EU' package shot on white (with captions and slightly soft), 2 = ports banner, 3 = pure-sine banner, 4 = capacity banner, 5 = recharge banner, 6 = hero banner with 300W/500W text (kept last). The official renders show the front panel label of the 300 W variant ('AC 300W MAX') in some gallery images - same enclosure. Solar: '90 W max' appears on the official panel render ('DC 15-22V 90W MAX') and in retailer text (15-20 V, up to 90 W); the 70 W / 5-9 h figure is from the official banner. No official max-input spec table exists."
+}

@@ -1,0 +1,140 @@
+{
+  "slug": "iee-p1800",
+  "name": "IEE P1800",
+  "brand": "IEE",
+  "category": "stations",
+  "price": 22900,
+  "capacity_wh": 1024,
+  "power_w": 1800,
+  "battery": "LiFePO4",
+  "weight_kg": 12.7,
+  "short": "LiFePO4 на 1024 Вт·год, 1800 Вт (пік 3600 Вт), чиста синусоїда, ДБЖ ≈10 мс, заряд від мережі до 1200 Вт за ≈1,2 год.",
+  "description": "IEE P1800 — зарядна станція на 1024 Вт·год із номінальною потужністю 1800 Вт. Це тихий резервний «генератор» без пального та вихлопу: його можна тримати в квартирі й підключити до роутера, холодильника, ноутбука, телевізора або насоса газового котла, коли в Україні вимикають світло. Станція також підійде для будинку, дачі та поїздок.\n\nЩо потягне (орієнтовно, 1024 Вт·год × 0,85):\n— роутер 15 Вт — близько 58 годин;\n— газовий котел (автоматика й насос) 100 Вт — близько 8,5 години;\n— холодильник, у середньому 60 Вт — близько 14 годин;\n— ноутбук 60 Вт — близько 14 годин;\n— телевізор 100 Вт — близько 8,5 години;\n— комп'ютер із монітором 200 Вт — близько 4 годин.\nРеальний час залежить від режиму роботи техніки та температури.\n\nГоловні переваги:\n— акумулятор LiFePO4: заявлений ресурс понад 4000 циклів із збереженням 80% ємності;\n— режим ДБЖ (EPS): при зникненні мережі станція переходить на батарею приблизно за 10 мс, тож роутер і комп'ютер не перезавантажуються;\n— швидке заряджання від розетки до 1200 Вт: повний заряд приблизно за 1,2 години;\n— чиста синусоїда зі спотворенням менше 1,5% — безпечно для електроніки та автоматики котлів;\n— 1800 Вт номінальної потужності, короткочасний пік до 3600 Вт;\n— вбудований MPPT-контролер для сонячних панелей;\n— LCD-дисплей, LED-ліхтар 3 Вт, модулі Wi-Fi та Bluetooth;\n— ККД перетворення до 96%.\n\nСпособи заряджання:\n— від розетки 230 В — до 1200 Вт;\n— від сонячних панелей — до 500 Вт (10–52 В);\n— від автомобільного гнізда — до 120 Вт.\n\nПорти:\n— 2 розетки змінного струму 230 В;\n— USB-C: 1 × 100 Вт (PD) та 2 × 30 Вт;\n— USB-A: 3 × 30 Вт;\n— автомобільне гніздо 13,2 В / 10 А;\n— 2 × DC5525 13,2 В / 8 А.\nУсього 11 виходів одночасно.\n\nУ комплекті: зарядна станція, кабель заряджання від мережі, кабель для заряджання від прикурювача, кабель для сонячних панелей, інструкція.\n\nНовий, в заводській упаковці. Відправка Новою поштою по Україні.",
+  "specs": [
+    [
+      "Ємність",
+      "1024 Вт·год (51,2 В)"
+    ],
+    [
+      "Тип батареї",
+      "LiFePO4"
+    ],
+    [
+      "Ресурс",
+      "4000+ циклів до 80% ємності"
+    ],
+    [
+      "Вихідна потужність",
+      "1800 Вт (номінальна)"
+    ],
+    [
+      "Пікова потужність",
+      "3600 Вт"
+    ],
+    [
+      "Форма вихідного сигналу",
+      "Чиста синусоїда, спотворення менше 1,5%"
+    ],
+    [
+      "Розетки 230 В",
+      "2 шт., 50 Гц"
+    ],
+    [
+      "USB-C",
+      "3 шт.: 1 × 100 Вт (PD), 2 × 30 Вт"
+    ],
+    [
+      "USB-A",
+      "3 шт. по 30 Вт"
+    ],
+    [
+      "Інші виходи",
+      "Автомобільне гніздо 13,2 В / 10 А; 2 × DC5525 13,2 В / 8 А (разом з автогніздом до 132 Вт)"
+    ],
+    [
+      "Заряд від мережі",
+      "До 1200 Вт, 0–100% приблизно за 1,2 год"
+    ],
+    [
+      "Сонячний вхід",
+      "До 500 Вт, 10–52 В, до 11 А, MPPT"
+    ],
+    [
+      "Заряд від авто",
+      "До 120 Вт"
+    ],
+    [
+      "Час перемикання ДБЖ",
+      "≈10 мс (EPS/UPS)"
+    ],
+    [
+      "Розширення",
+      "Не заявлено"
+    ],
+    [
+      "Керування",
+      "LCD-дисплей, кнопки; модулі Wi-Fi та Bluetooth"
+    ],
+    [
+      "Захист",
+      "BMS: перевантаження, коротке замикання, перенапруга/знижена напруга, перегрів інвертора, висока/низька температура батареї"
+    ],
+    [
+      "ККД",
+      "До 96% (від батареї до AC, 230 В)"
+    ],
+    [
+      "Охолодження",
+      "Примусове повітряне"
+    ],
+    [
+      "Освітлення",
+      "LED-ліхтар 3 Вт"
+    ],
+    [
+      "Вага",
+      "12,7 кг"
+    ],
+    [
+      "Розміри (Ш × В × Г)",
+      "361,5 × 269,5 × 232,6 мм"
+    ],
+    [
+      "Робоча температура",
+      "Заряд 0…+40 °C, розряд −15…+40 °C"
+    ],
+    [
+      "Ступінь захисту",
+      "IP20"
+    ]
+  ],
+  "images": [
+    "1.png",
+    "2.png",
+    "3.png",
+    "4.png",
+    "5.png",
+    "6.png"
+  ],
+  "sources": [
+    "https://ieetek.com/product/ieetek-p1800-portable-power-station-solar-generator/ (official manufacturer page: features, spec table image, what-is-in-the-box image, product photos)",
+    "https://ieetek.com/wp-content/uploads/2024/12/ieetek-p1800-portable-power-station-solar-generator-15.png (official spec table)",
+    "https://ieetek.com/wp-content/uploads/2026/08/20260805-ieetek-p1800-portable-power-station-solar-generator.webp (official dimensions + box contents image)",
+    "https://prom.ua/ua/p3228506626-stantsiya-zaryadnaya-iee.html (retailer, numbers cross-check only)",
+    "https://prom.ua/ua/p3249060205-zaryadnaya-stantsiya-iee.html (retailer, numbers cross-check only)",
+    "https://prom.ua/ua/p3269901166-zaryadnaya-stantsiya-iee.html (retailer, numbers cross-check only)",
+    "https://www.google.com/search?q=IEETek+P1800 (found shop.ieetek.com/pages/portable-power-station-p1800-overview and facebook.com/IEETek as official channels; shop.ieetek.com returns 403 to curl, not read)"
+  ],
+  "notes": [
+    "Brand identity: the front panel of the unit reads 'IEE - Initial Entropy Energy'; the manufacturer's site is ieetek.com (IEETek), and Ukrainian retailers use 'IEE', 'IEETek' and 'IEE Initial Entropy Energy' interchangeably. It is not EcoFlow. Brand field set to 'IEE (IEETek)'.",
+    "All key numbers (1024 Wh, 1800 W / 3600 W surge, 1200 W AC charge, 500 W solar, 120 W car, 4000+ cycles, UPS 10 ms, 12.7 kg, 361.5x269.5x232.6 mm, temperatures, IP20, <1.5% THD, 94.5/96% efficiency) come from the manufacturer's spec table image and page text; retailers agree.",
+    "Conflict: noise. Manufacturer table says <65 dB; some Ukrainian retailers claim 25-35 dB. Noise is left out of description and specs.",
+    "Conflict: weight. Manufacturer 12.7 kg; one retailer says 11.8 kg. Used 12.7.",
+    "Conflict: port counts. Some retailers write '3 USB-A' and '2 AC' (matches the real panel photo: PD100W + 2x PD30W + 3x USB 30W, 2 AC outlets, car socket); manufacturer's spec table lists only USBA1/USBA2 and TYPE-C1..3 (probably a table omission, 11 outputs in total = 2 AC + 3 USB-C + 3 USB-A + car + 2 DC5525). Used the panel photo / 11-output count.",
+    "Box contents from the official image: AC charging cable, car charging cable, solar charging cable, user manual; 4-in-1 charging cable and flashlight are marked '(Optional)' and are NOT listed in the description. Retailers add other items (e.g. 'factory packaging') - not copied.",
+    "Official page does not give a Wi-Fi/Bluetooth app name; spec table only says 'Communication interface: Wi-Fi/Bluetooth'. The description therefore says 'modules', not 'app control'.",
+    "Photos: all from ieetek.com (official), 1600-2560 px on the long side. Image 1 = clean white background front view showing the AC sockets, USB-C/USB-A ports and car socket; image 2 = 3/4 view on white; image 6 = official dimensions/box-contents infographic (text, kept last). Image 1 on the official site is the 'US/global' render; the sockets are recessed round covers - verify against the actual unit.",
+    "Product warranty text (some retailers: 2 years / 12 months / 60 months) is contradictory and was not used.",
+    "Retailer marketplace listing mislabelled as Oukitel/EcoFlow was ignored (one prom.ua listing even sets 'Виробник Oukitel')."
+  ]
+}

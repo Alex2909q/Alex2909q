@@ -89,6 +89,11 @@ export const SCHEMA = [
   )`,
 ];
 
+// Режим чату: 'bot' — відповідає AI-консультант, 'human' — менеджер перехопив розмову
+export const CHAT_COLUMNS_V2 = {
+  mode: "TEXT NOT NULL DEFAULT 'bot'",
+};
+
 // Колонки, додані пізніше: створюються в існуючій БД автоматично (ALTER TABLE)
 export const PRODUCT_COLUMNS_V2 = {
   sku: "TEXT NOT NULL DEFAULT ''",

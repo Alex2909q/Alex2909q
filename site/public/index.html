@@ -7,9 +7,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/css/app.css">
-  <title>ВольтМаркет — зарядні станції EcoFlow, BLUETTI, Anker з доставкою по Україні</title>
-  <meta name="description" content="Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Допомога з вибором, доставка по Україні, офіційна гарантія.">
+  <link rel="stylesheet" href="/assets/css/app.css?v=20261129j">
+  <title>ВольтМаркет — зарядні станції EcoFlow, Oukitel, Tallpower з доставкою по Україні</title>
+  <meta name="description" content="Портативні зарядні станції та акумулятори для дому під час відключень світла. Допомога з вибором, доставка по Україні, оплата при отриманні.">
 </head>
 <body>
   <a class="sr-only" href="#main">Перейти до вмісту</a>
@@ -31,7 +31,7 @@
       </div>
       <div class="header__search-mobile">
         <form class="search" action="/" role="search">
-          <input name="q" type="search" placeholder="Пошук станцій і панелей" aria-label="Пошук товарів">
+          <input name="q" type="search" placeholder="Пошук станцій" aria-label="Пошук товарів">
           <button type="submit" aria-label="Знайти"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/img/icons.svg#search"/></svg></button>
         </form>
       </div>
@@ -56,11 +56,11 @@
                   <button class="btn btn-outline btn-lg js-chat-open">Запитати консультанта</button>
                 </div>
               </div>
-              <div class="hero__art" aria-hidden="true"><img src="/assets/img/demo/station-dark.svg" alt="" width="330" height="330" fetchpriority="high"></div>
+              <div class="hero__art"><picture><source media="(max-width: 720px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="/assets/img/hero-ecoflow.webp?v=2" alt="Зарядна станція EcoFlow DELTA 3 Classic" width="647" height="760" fetchpriority="high"></picture></div>
             </div>
             <div class="perks">
               <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#truck"/></svg><div><strong>Доставка 1–2 дні</strong>Новою поштою по Україні</div></div>
-              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#shield"/></svg><div><strong>Офіційна гарантія</strong>від 2 до 5 років</div></div>
+              <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#shield"/></svg><div><strong>Нові товари</strong>у заводській упаковці</div></div>
               <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#card"/></svg><div><strong>Оплата при отриманні</strong>або карткою онлайн</div></div>
               <div class="perk"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#headset"/></svg><div><strong>Підбір під прилади</strong>консультація безкоштовно</div></div>
             </div>
@@ -78,15 +78,18 @@
             <div class="catalog-bar">
               <p class="results-note js-note" hidden></p>
               <div class="toolbar catalog-bar__sort">
+                <button type="button" class="select filters-btn js-filters-toggle" aria-expanded="false" aria-controls="filters" hidden><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#filter"/></svg>Фільтри<b class="js-filters-count" hidden></b></button>
                 <select class="select js-brand" aria-label="Бренд"><option value="">Усі бренди</option></select>
                 <select class="select js-sort" aria-label="Сортування">
-                  <option value="popular">За популярністю</option>
+                  <option value="popular">Спершу популярні</option>
                   <option value="cheap">Від дешевих</option>
                   <option value="expensive">Від дорогих</option>
-                  <option value="capacity">За ємністю</option>
+                  <option value="capacity">Більша ємність</option>
+                  <option value="power">Більша потужність</option>
                 </select>
               </div>
             </div>
+            <form class="filters js-filters" id="filters" aria-label="Фільтри" hidden></form>
             <div class="grid js-grid" aria-live="polite"></div>
           </section>
 
@@ -119,7 +122,7 @@
       <div class="footer__grid">
         <div>
           <a class="logo" href="/"><span class="logo__mark"><svg class="icon" aria-hidden="true"><use href="/assets/img/icons.svg#bolt"/></svg></span><span class="logo__text">Вольт<b>Маркет</b></span></a>
-          <p>Зарядні станції, сонячні панелі та аксесуари для автономного живлення. Офіційна гарантія, доставка по всій Україні.</p>
+          <p>Зарядні станції, акумулятори та аксесуари для автономного живлення. Доставка по всій Україні, оплата при отриманні.</p>
           <ul>
             <li data-hide-empty="phone"><a data-setting="phone" href="tel:">+380 00 000 00 00</a></li>
             <li data-hide-empty="email"><a data-setting="email" href="mailto:">info@example.com</a></li>
@@ -131,8 +134,7 @@
           <h3>Каталог</h3>
           <ul>
             <li><a href="/zariadni-stantsii">Зарядні станції</a></li>
-            <li><a href="/soniachni-paneli">Сонячні панелі</a></li>
-            <li><a href="/dodatkovi-batarei">Додаткові батареї</a></li>
+                        <li><a href="/dodatkovi-batarei">Акумулятори</a></li>
             <li><a href="/aksesuary">Аксесуари</a></li>
           </ul>
         </div>
@@ -148,7 +150,7 @@
           <h3>Покупцям</h3>
           <ul>
             <li><a href="/dostavka-i-oplata">Доставка й оплата</a></li>
-            <li><a href="/harantiia-i-povernennia">Гарантія й повернення</a></li>
+            <li><a href="/harantiia-i-povernennia">Повернення й обмін</a></li>
             <li><a href="/kontakty">Контакти</a></li>
             <li><a href="/pro-nas">Про нас</a></li>
           </ul>

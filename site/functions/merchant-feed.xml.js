@@ -58,11 +58,11 @@ export async function onRequestGet({ request, env }) {
 <channel>
   <title>ВольтМаркет</title>
   <link>${x(base)}/</link>
-  <description>Зарядні станції, сонячні панелі й аксесуари</description>
+  <description>Зарядні станції, акумулятори й аксесуари</description>
   <!-- товарів у фіді: ${withPhoto.length} з ${products.length} (без фото не потрапляють) -->
 ${items}
 </channel>
 </rss>`;
-  return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900', 'x-robots-tag': 'noindex' } });
+  return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'public, max-age=900', 'x-robots-tag': 'noindex' } });
 }
 export const onRequestHead = onRequestGet;

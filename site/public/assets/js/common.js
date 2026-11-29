@@ -1,5 +1,5 @@
 // Спільна логіка вітрини: API, кошик, форми заявок, чат з Telegram, тости.
-import { CATEGORIES, ICONS, icon, esc, money, productUrl, discount, fallbackImg, productCard, thumbUrl, categoryPath, POPULAR_LINKS } from './shared.js';
+import { CATEGORIES, ICONS, icon, esc, money, productUrl, discount, fallbackImg, productCard, thumbUrl, categoryPath, POPULAR_LINKS, realPhone, realEmail } from './shared.js';
 
 export { CATEGORIES, ICONS, icon, esc, money, productUrl, discount, fallbackImg, productCard, thumbUrl, categoryPath };
 
@@ -11,11 +11,16 @@ const storage = {
 };
 
 export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
-    method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body ? { 'content-type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('Немає звʼязку з інтернетом. Перевірте мережу й спробуйте ще раз.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'Не вдалося зʼєднатися із сервером. Спробуйте ще раз.');
@@ -55,13 +60,14 @@ export function loadProducts() {
 export async function applySettings() {
   try {
     const s = await api('/api/settings');
+    const clean = { ...s, phone: realPhone(s), email: realEmail(s) }; // заглушки з дефолтів не показуємо
     $$('[data-setting]').forEach((el) => {
       const key = el.dataset.setting;
-      if (s[key] === '') { (el.closest('li') || el).hidden = true; return; } // поле очищене в адмінці
-      if (!s[key]) return;
-      el.textContent = s[key];
-      if (key === 'phone' && el.tagName === 'A') el.href = `tel:${s.phone.replace(/[^\d+]/g, '')}`;
-      if (key === 'email' && el.tagName === 'A') el.href = `mailto:${s.email}`;
+      const v = clean[key];
+      if (!v) { const box = el.closest('li') || (el.parentElement && el.parentElement.tagName === 'STRONG' ? el.parentElement : el); box.hidden = true; return; }
+      el.textContent = v;
+      if (key === 'phone' && el.tagName === 'A') el.href = `tel:${v.replace(/[^\d+]/g, '')}`;
+      if (key === 'email' && el.tagName === 'A') el.href = `mailto:${v}`;
     });
     if (s.telegram_username) $$('[data-tg-link]').forEach((a) => { a.href = `https://t.me/${s.telegram_username}`; a.hidden = false; });
   } catch { /* лишаємо значення з HTML */ }
@@ -123,6 +129,7 @@ window.addEventListener('storage', (e) => { if (e.key === CART_KEY) { cart.items
 
 // ---------- Dialog helpers ----------
 export function openDialog(dlg) {
+  clearTimeout(dlg._closeTimer); // діалог відкрили знову, поки йшла анімація закриття
   dlg.classList.remove('is-closing');
   if (!dlg.open) dlg.showModal();
 }
@@ -131,7 +138,7 @@ export function closeDialog(dlg) {
   if (!dlg.open || dlg.classList.contains('is-closing')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dlg.close(); return; }
   dlg.classList.add('is-closing');
-  setTimeout(() => { dlg.classList.remove('is-closing'); dlg.close(); }, 190);
+  dlg._closeTimer = setTimeout(() => { dlg.classList.remove('is-closing'); dlg.close(); }, 190);
 }
 function wireDialog(dlg) {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(dlg); }); // клік по фону
@@ -234,8 +241,8 @@ function injectDialogs() {
         <p class="menu-h">Популярне</p>
         <ul class="cat-list cat-list--plain">${[...document.querySelectorAll('.js-popular a')].map((a) => `<li><a class="cat-link" href="${esc(a.getAttribute('href'))}">${esc(a.textContent)}</a></li>`).join('')}</ul>
         <p class="menu-h">Покупцям</p>
-        <ul class="cat-list cat-list--plain">${[['/dostavka-i-oplata', 'Доставка й оплата'], ['/harantiia-i-povernennia', 'Гарантія й повернення'], ['/kontakty', 'Контакти'], ['/pro-nas', 'Про нас']].map(([h, t]) => `<li><a class="cat-link" href="${h}">${t}</a></li>`).join('')}</ul>
-        <div class="sidebar__info">Консультація та замовлення<strong><a data-setting="phone" href="tel:">+380 00 000 00 00</a></strong><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
+        <ul class="cat-list cat-list--plain">${[['/dostavka-i-oplata', 'Доставка й оплата'], ['/harantiia-i-povernennia', 'Повернення й обмін'], ['/kontakty', 'Контакти'], ['/pro-nas', 'Про нас']].map(([h, t]) => `<li><a class="cat-link" href="${h}">${t}</a></li>`).join('')}</ul>
+        <div class="sidebar__info">Консультація та замовлення<strong><a data-setting="phone" href="${esc((document.querySelector('a[data-setting="phone"]') || {}).getAttribute?.('href') || 'tel:')}">${esc(((document.querySelector('a[data-setting="phone"]') || {}).textContent || '').trim())}</a></strong><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
       </div>
     </div>
   </dialog>`);
@@ -338,6 +345,16 @@ export function bindCartButtons(root, getProduct) {
 const CHAT_KEY = 'vm_chat';
 function initChat() {
   const state = storage.get(CHAT_KEY, { token: '', lastId: 0, messages: [], name: '', unread: 0 });
+  // інша вкладка почала чат або отримала відповіді — беремо її стан, щоб не створювати другий чат
+  const syncFromStorage = () => {
+    const fresh = storage.get(CHAT_KEY, null);
+    if (!fresh || !fresh.token) return false;
+    if (fresh.token === state.token && (fresh.lastId || 0) <= state.lastId && fresh.messages.length <= state.messages.length) return false;
+    const pending = state.messages.filter((m) => m.pending);
+    Object.assign(state, fresh, { messages: [...fresh.messages.filter((m) => !m.pending), ...pending] });
+    return true;
+  };
+  window.addEventListener('storage', (e) => { if (e.key === CHAT_KEY && syncFromStorage() && typeof render === 'function') { render(); setBadge(); } });
   document.body.insertAdjacentHTML('beforeend', `
   <button class="chat-fab js-chat-open" aria-label="Відкрити чат з консультантом" aria-controls="chat">${icon('chat')}<span>Чат з консультантом</span><b class="badge js-chat-badge" hidden></b></button>
   <section class="chat" id="chat" role="dialog" aria-label="Чат з консультантом" aria-hidden="true">
@@ -361,13 +378,30 @@ function initChat() {
   let open = false;
   let timer = null;
   let polling = false;
+  let typingUntil = Number(state.typingUntil) || 0; // поки бот готує відповідь — показуємо «друкує…» і опитуємо частіше
+  const isTyping = () => Date.now() < typingUntil;
+  const syncTyping = () => {
+    const el = $('.js-typing', body);
+    if (isTyping() && !el) { body.insertAdjacentHTML('beforeend', '<div class="msg msg--bot msg--typing js-typing" aria-label="Консультант друкує">Консультант друкує<span>…</span></div>'); body.scrollTop = body.scrollHeight; }
+    if (!isTyping() && el) el.remove();
+  };
 
-  const save = () => storage.set(CHAT_KEY, { ...state, messages: state.messages.slice(-100) });
+  const save = () => storage.set(CHAT_KEY, { ...state, typingUntil, messages: state.messages.slice(-100) });
   const time = (iso) => {
     const d = iso ? new Date(iso.replace(' ', 'T') + 'Z') : new Date();
     return d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
   };
-  const msgHtml = (m, isNew) => `<div class="msg msg--${m.sender}${m.pending ? ' msg--pending' : ''}${m.failed ? ' msg--failed' : ''}${isNew ? ' msg-new' : ''}">${esc(m.text)}<time>${m.failed ? 'Не надіслано' : time(m.created_at)}</time></div>`;
+  // посилання шукаємо в сирому тексті (до екранування), без лапок і дужок навколо
+  const URL_RE = /https?:\/\/[^\s<>"'«»`]*[^\s<>"'«»`.,;:!?)\]]/g;
+  const linkify = (text) => {
+    let out = ''; let last = 0;
+    for (const m of text.matchAll(URL_RE)) {
+      out += esc(text.slice(last, m.index)) + `<a href="${esc(m[0])}" target="_blank" rel="noopener">${esc(m[0].replace(/^https?:\/\//, ''))}</a>`;
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  };
+  const msgHtml = (m, isNew) => `<div class="msg msg--${m.sender}${m.pending ? ' msg--pending' : ''}${m.failed ? ' msg--failed' : ''}${isNew ? ' msg-new' : ''}">${m.sender === 'visitor' ? esc(m.text) : linkify(m.text)}<time>${m.failed ? `Не надіслано · <button type="button" class="msg__retry" data-retry="${esc(String(m.id))}">повторити</button>` : time(m.created_at)}</time></div>`;
 
   function render() {
     const intro = `<div class="msg msg--operator">Вітаємо! 👋 Допоможемо підібрати зарядну станцію під ваші прилади. Напишіть, що плануєте живити — відповімо тут.</div>`;
@@ -382,9 +416,12 @@ function initChat() {
     const nameInput = $('.js-chat-name', body);
     if (nameInput) nameInput.oninput = () => { state.name = nameInput.value; save(); };
     $$('.chat__quick button', body).forEach((b) => (b.onclick = () => send(b.textContent)));
+    syncTyping();
   }
   function append(m) {
-    body.insertAdjacentHTML('beforeend', msgHtml(m, true));
+    const typing = $('.js-typing', body);
+    if (typing) typing.insertAdjacentHTML('beforebegin', msgHtml(m, true));
+    else body.insertAdjacentHTML('beforeend', msgHtml(m, true));
     body.scrollTop = body.scrollHeight;
   }
   function setBadge() {
@@ -401,13 +438,17 @@ function initChat() {
       for (const m of messages) {
         state.lastId = Math.max(state.lastId, m.id);
         if (state.messages.some((x) => x.id === m.id)) continue;
+        // власне повідомлення, яке ще надсилається: id зʼявиться з відповіді сервера
+        if (m.sender === 'visitor') { const mine = state.messages.find((x) => x.pending && x.text === m.text); if (mine) { mine.id = m.id; continue; } }
         state.messages.push(m);
         added = true;
-        if (m.sender === 'operator') {
+        if (m.sender === 'operator' || m.sender === 'bot') {
+          typingUntil = 0;
           if (open) append(m); else state.unread++;
-        }
+        } else if (open) append(m); // повідомлення відвідувача з іншої вкладки
       }
       if (added) { save(); setBadge(); }
+      if (open) syncTyping();
     } catch (e) {
       if (/сесія/i.test(e.message)) { Object.assign(state, { token: '', lastId: 0, messages: [] }); save(); render(); }
     } finally { polling = false; }
@@ -415,16 +456,23 @@ function initChat() {
   function schedule() {
     clearTimeout(timer);
     if (!state.token || document.hidden) return;
-    timer = setTimeout(async () => { await poll(); schedule(); }, open ? 3000 : 10000);
+    timer = setTimeout(async () => { await poll(); schedule(); }, isTyping() ? 1500 : open ? 3000 : 10000);
   }
 
-  async function send(text) {
+  // повідомлення одразу зʼявляється в стрічці як «надсилається»; на сервер ідуть по черзі
+  let sendChain = Promise.resolve();
+  function send(text) {
     text = text.trim();
     if (!text) return;
-    const isFirst = !state.token;
-    const pending = { id: 'p' + Date.now(), sender: 'visitor', text, pending: true };
+    if (!state.token && syncFromStorage()) render();
+    const pending = { id: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), sender: 'visitor', text, pending: true };
+    const hadIntro = !state.token && !state.messages.length;
     state.messages.push(pending);
-    if (isFirst) render(); else append(pending);
+    if (hadIntro) render(); else append(pending);
+    sendChain = sendChain.then(() => sendNow(pending)).catch(() => {});
+  }
+  async function sendNow(pending) {
+    const { text } = pending;
     try {
       const nameVal = state.name.trim();
       const looksPhone = /\d{6,}/.test(nameVal.replace(/\D/g, ''));
@@ -434,7 +482,8 @@ function initChat() {
       });
       state.token = res.token;
       Object.assign(pending, res.message, { pending: false });
-      state.lastId = Math.max(state.lastId, res.message.id);
+      // lastId рухає лише poll(): інакше відповідь, що прийшла між опитуваннями, загубиться
+      if (res.bot) typingUntil = Date.now() + 30000;
     } catch (e) {
       pending.pending = false; pending.failed = true;
       toast(e.message, 'error');
@@ -460,6 +509,16 @@ function initChat() {
     schedule();
   }
 
+  body.addEventListener('click', (e) => {
+    const b = e.target.closest('.msg__retry');
+    if (!b) return;
+    const i = state.messages.findIndex((x) => String(x.id) === b.dataset.retry);
+    if (i < 0) return;
+    const [m] = state.messages.splice(i, 1);
+    save();
+    render();
+    send(m.text);
+  });
   $$('.js-chat-open').forEach((b) => b.addEventListener('click', () => setOpen(true)));
   $('.js-chat-close').addEventListener('click', () => setOpen(false));
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
@@ -482,6 +541,14 @@ function initHeader() {
 
 export function initPage() {
   injectDialogs();
+  applySettings(); // телефон і графік у меню, яке вставляє JS
+  // порожні категорії ховаємо з меню та футера
+  loadProducts().then((list) => {
+    for (const c of CATEGORIES) {
+      if (list.some((p) => p.category === c.id)) continue;
+      $$(`.cat-list a[href="${categoryPath(c.id)}"], footer a[href="${categoryPath(c.id)}"]`).forEach((a) => { (a.closest('li') || a).hidden = true; });
+    }
+  }).catch(() => {});
   initHeader();
   initChat();
   cart.render();

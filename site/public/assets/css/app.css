@@ -279,9 +279,13 @@ dialog.is-closing::backdrop { opacity: 0; transition: opacity 180ms ease; }
 .chat__head .icon-btn { width: 40px; height: 40px; }
 .chat__body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; background: #f3f5f4; overscroll-behavior: contain; }
 .msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
-.msg--operator { background: #fff; align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.msg--operator, .msg--bot { background: #fff; align-self: flex-start; border-bottom-left-radius: 4px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 .msg--visitor { background: var(--brand); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
 .msg--pending { opacity: .6; }
+.msg--typing { color: var(--muted); font-style: italic; }
+.msg--typing span { display: inline-block; animation: typing-dots 1.2s steps(3, end) infinite; overflow: hidden; vertical-align: bottom; width: 1ch; }
+@keyframes typing-dots { 0% { width: 0; } 100% { width: 1.2ch; } }
+@media (prefers-reduced-motion: reduce) { .msg--typing span { animation: none; } }
 .msg--failed { background: #fde8e9; color: var(--sale); }
 .msg time { display: block; font-size: 11px; opacity: .6; margin-top: 2px; text-align: right; }
 .msg-new { animation: msg-in 220ms var(--ease-out); }
@@ -523,10 +527,10 @@ main.page { flex: 1 0 auto; }
 .seo-intro p { margin: 0; }
 
 /* Довгі тексти: 60–75 знаків у рядку, більший відступ над заголовками */
-.seo-text > :is(p, ul, h2, h3, details, table) { max-width: 70ch; }
+.seo-text > :is(p, ul, h2, h3, details, table) { max-width: none; }
 .seo-text * + h2 { margin-top: 28px; }
 .seo-text * + h3 { margin-top: 20px; }
-.seo-text table.specs { max-width: 70ch; margin: 6px 0 8px; }
+.seo-text table.specs { max-width: 900px; margin: 6px 0 8px; }
 .seo-text table.specs thead th { color: var(--ink); font-weight: 600; }
 
 /* FAQ: тач-ціль 48px */
@@ -588,3 +592,118 @@ main.page { flex: 1 0 auto; }
   .crumbs a { padding-block: 10px; }
   .crumbs [aria-current="page"], .crumbs .icon:last-of-type { display: none; }
 }
+
+/* ---- QA 29.11.2026: адаптація ---- */
+/* кнопки покупки не вилазять за блок на вузьких телефонах */
+@media (max-width: 460px) { .buy-box__actions { grid-template-columns: 1fr; } }
+/* діалоги вміщаються в низькі екрани й прокручуються */
+.modal { max-height: 100dvh; }
+.modal__box { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 720px) { .modal__box { max-height: 100dvh; } }
+/* кошик у горизонтальному положенні телефона: прокручується вся шторка */
+@media (max-height: 520px) {
+  .drawer__box { overflow-y: auto; }
+  .drawer__body { flex: none; overflow: visible; }
+  .chat-fab span { display: none; }
+}
+/* переваги на головній — в одну колонку на 320 px */
+.perk { min-width: 0; }
+@media (max-width: 340px) { .perks { grid-template-columns: 1fr; } }
+/* фото в картці завжди квадратне, навіть якщо мініатюра вертикальна */
+.card__media { overflow: hidden; }
+.card__media img { position: absolute; inset: 0; }
+/* зручніші тач-цілі */
+@media (pointer: coarse) { .chip, .chat__quick button { min-height: 40px; display: inline-flex; align-items: center; } }
+
+/* ---- QA 29.11.2026: дрібне ---- */
+.msg a { color: var(--brand-text); text-decoration: underline; word-break: break-all; }
+/* планшет: пошук окремим рядком, як на телефоні */
+@media (max-width: 900px) {
+  .header .search { display: none; }
+  .header__search-mobile { display: block; }
+  .header__search-mobile .search { display: flex; max-width: none; }
+}
+@media (pointer: coarse) {
+  .select { height: 40px; border-radius: 20px; }
+  .fits .chip { height: 36px; }
+}
+
+/* ---- QA 29.11.2026: косметика ---- */
+.msg__retry { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+/* місце під кнопку «Детальніше» зарезервоване — верстка не стрибає при завантаженні */
+@media (max-width: 720px) { .js-intro-more[hidden] { display: inline-block; visibility: hidden; } }
+/* «Схожі товари» на планшеті — 2×2 замість 3+1 */
+@media (max-width: 900px) { .grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* компактна кнопка чату на найвужчих екранах */
+@media (max-width: 340px) { .chat-fab { width: 48px; height: 48px; right: 10px; bottom: 10px; } }
+
+/* ---- банер: фото EcoFlow ---- */
+.hero__art img { width: auto; height: 330px; right: 60px; top: 50%; bottom: auto; transform: translateY(-50%); object-fit: contain; }
+@media (max-width: 900px) { .hero__art { min-height: 270px; } .hero__art img { height: 210px; top: auto; bottom: 0; right: 50%; transform: translateX(50%); } }
+
+/* ---- QA2 29.11.2026 ---- */
+/* 2A: місце під «Детальніше» зарезервоване (перебиває [hidden] !important) */
+@media (max-width: 720px) { .js-intro-more[hidden] { display: inline-block !important; visibility: hidden; } }
+/* 3: банер 901–1100 px — фото менше й не заходить під текст */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero__art { min-height: 270px; }
+  .hero__art img { height: 210px; top: auto; bottom: 0; right: 50%; transform: translateX(50%); }
+  .hero__art::before { right: 50%; transform: translate(50%, -50%); width: 260px; height: 260px; }
+}
+/* 9: тост над формою чату */
+.toast { z-index: 80; }
+@media (max-width: 720px) { body:has(.chat.is-open) .toast { bottom: auto; top: 12px; } }
+
+/* ---- Фільтри каталогу ---- */
+.filters-btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--ink); }
+.filters-btn[hidden] { display: none; }
+.filters-btn .icon { width: 18px; height: 18px; }
+.filters-btn[aria-expanded="true"] { border-color: var(--brand); color: var(--brand-text); }
+.filters-btn b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--brand); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.filters-btn b[hidden] { display: none; }
+.filters { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start; }
+.filters[hidden] { display: none; }
+.filters__group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filters__group legend { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; padding: 0; }
+.filters__price { display: flex; align-items: center; gap: 8px; }
+.filters__price .input { width: 110px; height: 40px; }
+.filters__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fchip { position: relative; cursor: pointer; }
+.fchip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.fchip span { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 20px; background: #fff; font-size: 14px; white-space: nowrap; }
+.fchip span i { font-style: normal; color: var(--muted); font-size: 12px; }
+.fchip input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+.fchip input:checked + span i { color: rgba(255,255,255,.8); }
+.fchip input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.filters__check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; cursor: pointer; align-self: flex-end; }
+.filters__check input { width: 18px; height: 18px; accent-color: var(--brand); }
+.filters__actions { align-self: flex-end; margin-left: auto; }
+.filters__actions .btn { min-height: 40px; color: var(--brand-text); }
+@media (max-width: 720px) {
+  .filters { padding: 14px; gap: 14px; }
+  .filters__group { width: 100%; }
+  .filters__price .input { flex: 1; width: auto; min-width: 0; }
+  .filters__actions { margin-left: 0; width: 100%; }
+  .filters__actions .btn { width: 100%; }
+  .catalog-bar__sort .filters-btn { flex: none; }
+}
+@media (max-width: 720px) {
+  .catalog-bar__sort { flex-wrap: wrap; }
+  .catalog-bar__sort .filters-btn { order: 3; flex: 1 0 100%; justify-content: center; }
+}
+.catalog-bar__sort[hidden] { display: none; }
+
+/* ---- QA2: тач-цілі й косметика ---- */
+.hero__art picture { display: contents; }
+@media (pointer: coarse) {
+  .js-intro-more { min-height: 44px; display: inline-flex; align-items: center; }
+  .msg__retry { padding: 8px 6px; margin: -8px -2px; }
+  .card__title { min-height: 44px; display: flex; align-items: flex-start; padding-block: 3px; }
+  .header .logo { min-height: 44px; display: inline-flex; align-items: center; }
+  .crumbs a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 900px) { .footer ul a { min-height: 44px; } }
+@media (max-width: 900px) and (min-width: 600px) { .js-hits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* кнопка чату не накриває нижній рядок футера */
+@media (max-width: 720px) { .footer { padding-bottom: 84px; } }

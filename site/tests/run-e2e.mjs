@@ -15,6 +15,11 @@ const TG_PORT = 9998;
 const PASS = 'e2e-pass';
 const BOT = '123:E2E';
 const persist = mkdtempSync(join(tmpdir(), 'vm-e2e-'));
+// AI-консультант у тестах: E2E_AI=gemini (за замовчуванням) або claude — обидва через мок
+const E2E_AI = process.env.E2E_AI === 'claude' ? 'claude' : 'gemini';
+const AI_BINDINGS = E2E_AI === 'claude'
+  ? ['--binding', 'ANTHROPIC_API_KEY=sk-test', '--binding', `ANTHROPIC_BASE_URL=http://127.0.0.1:${TG_PORT}/anthropic`]
+  : ['--binding', 'GEMINI_API_KEY=test-key', '--binding', `GEMINI_API_BASE=http://127.0.0.1:${TG_PORT}/gemini`];
 
 const results = [];
 async function step(name, fn) {
@@ -28,7 +33,8 @@ const { server: tg, calls } = await startMockTelegram(TG_PORT);
 const dev = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--port', String(PORT), '--compatibility-date=2025-09-01',
   '--persist-to', persist,
   '--binding', `ADMIN_PASSWORD=${PASS}`, '--binding', `TELEGRAM_BOT_TOKEN=${BOT}`, '--binding', 'TELEGRAM_CHAT_ID=111',
-  '--binding', `TELEGRAM_API_BASE=http://127.0.0.1:${TG_PORT}`, '--binding', 'SESSION_SECRET=e2e'],
+  '--binding', `TELEGRAM_API_BASE=http://127.0.0.1:${TG_PORT}`, '--binding', 'SESSION_SECRET=e2e',
+  ...AI_BINDINGS],
 { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const stopDev = () => { try { process.kill(-dev.pid, 'SIGTERM'); } catch {} };
 process.on('exit', stopDev);
@@ -125,9 +131,11 @@ try {
     await p.fill('.js-chat-form textarea', 'Яка станція для котла?');
     await p.keyboard.press('Enter');
     await p.waitForSelector('.msg--visitor:not(.msg--pending)');
-    const m = lastSend();
-    assert(m.payload.text.includes('Чат #') && m.payload.text.includes('Іра'), 'нема в TG');
-    const tgMsgId = 1000 + calls.filter((c) => c.method === 'sendMessage').length - 1;
+    // з увімкненим AI-консультантом після повідомлення відвідувача приходить ще й відповідь бота — шукаємо саме повідомлення відвідувача
+    const sends = calls.filter((c) => c.method === 'sendMessage');
+    const idx = sends.findLastIndex((c) => c.payload.text.includes('Чат #') && c.payload.text.includes('Іра'));
+    assert(idx >= 0, 'нема в TG');
+    const tgMsgId = 1000 + idx;
     const res = await fetch(`${BASE}/api/telegram/webhook`, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret },
       body: JSON.stringify({ message: { message_id: 7001, chat: { id: 111 }, text: 'Раджу DELTA 2 <b>', reply_to_message: { message_id: tgMsgId } } }),
@@ -136,6 +144,75 @@ try {
     await p.waitForSelector('.msg--operator:has-text("Раджу DELTA 2 <b>")', { timeout: 8000 });
     const bad = await fetch(`${BASE}/api/telegram/webhook`, { method: 'POST', body: '{}' });
     assert(bad.status === 403, 'webhook без секрету має бути 403');
+    await p.close();
+  });
+
+  await step('AI-консультант: відповідає, кличе менеджера, менеджер перехоплює, /bot повертає', async () => {
+    const hook = (message) => fetch(`${BASE}/api/telegram/webhook`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret },
+      body: JSON.stringify({ message: { chat: { id: 111 }, ...message } }),
+    });
+    const aiCalls = () => calls.filter((c) => c.method === E2E_AI || c.method === 'anthropic');
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.evaluate(() => localStorage.clear());
+    await p.reload();
+    await p.click('.chat-fab');
+    await p.fill('.js-chat-form textarea', 'Що взяти для котла 100 Вт?');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.msg--bot:has-text("EcoFlow DELTA 2")', { timeout: 10000 });
+    assert(!(await p.locator('.js-typing').count()), 'індикатор «друкує» не зник');
+    const req = aiCalls().at(-1).payload;
+    const sys = E2E_AI === 'claude' ? req.system : req.systemInstruction.parts[0].text;
+    const lastMsg = E2E_AI === 'claude' ? req.messages.at(-1) : req.contents.at(-1);
+    const lastText = E2E_AI === 'claude' ? lastMsg.content : lastMsg.parts[0].text;
+    assert(sys.includes('EcoFlow') && sys.includes('₴'), 'у промпті немає каталогу');
+    assert(lastMsg.role === 'user' && lastText.includes('котла'), 'історія чату не передана');
+    if (E2E_AI === 'gemini') assert(aiCalls().at(-1).headers['x-goog-api-key'] === 'test-key', 'ключ Gemini не в заголовку');
+    assert(!(await p.textContent('.js-chat-body')).includes('міркування'), 'видно службові міркування моделі');
+    const botTg = lastSend();
+    assert(botTg.payload.text.includes('🤖') && botTg.payload.text.includes('Бот у чаті #'), 'відповідь бота не в Telegram');
+    const sessionId = Number(botTg.payload.text.match(/чаті #(\d+)/)[1]);
+
+    await p.fill('.js-chat-form textarea', 'Хочу поговорити з менеджером');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.msg--bot:has-text("Менеджер підключиться")', { timeout: 10000 });
+    assert(!(await p.textContent('.js-chat-body')).includes('[[MANAGER]]'), 'маркер видно відвідувачу');
+    assert(lastSend().payload.text.includes('Потрібен менеджер'), 'немає сповіщення «потрібен менеджер»');
+
+    // менеджер відповідає через /r — бот замовкає
+    assert((await hook({ message_id: 7101, text: `/r ${sessionId} Добрий день, це Олексій` })).ok, 'webhook /r');
+    await p.waitForSelector('.msg--operator:has-text("це Олексій")', { timeout: 8000 });
+    const before = aiCalls().length;
+    await p.fill('.js-chat-form textarea', 'Дякую, а доставка?');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.msg--visitor:has-text("а доставка?"):not(.msg--pending)');
+    await p.waitForTimeout(2500);
+    assert(aiCalls().length === before, 'бот відповів, хоча чат веде менеджер');
+
+    // /bot повертає бота
+    assert((await hook({ message_id: 7102, text: `/bot ${sessionId}` })).ok, 'webhook /bot');
+    assert(lastSend().payload.text.includes('знову відповідає'), 'немає підтвердження /bot');
+    await p.fill('.js-chat-form textarea', 'А для котла 150 Вт?');
+    await p.keyboard.press('Enter');
+    await p.locator('.msg--bot:not(.msg--typing)').nth(2).waitFor({ timeout: 10000 });
+    await p.close();
+  });
+
+  await step('Чат: повтор невдалого повідомлення', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/');
+    await p.evaluate(() => localStorage.clear());
+    await p.reload();
+    await p.click('.chat-fab');
+    await p.route('**/api/chat/send', (r) => r.abort());
+    await p.fill('.js-chat-form textarea', 'Перевірка повтору');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.msg--failed .msg__retry');
+    await p.unroute('**/api/chat/send');
+    await p.click('.msg__retry');
+    await p.waitForSelector('.msg--visitor:has-text("Перевірка повтору"):not(.msg--failed):not(.msg--pending)', { timeout: 8000 });
+    assert(!(await p.locator('.msg--failed').count()), 'невдале повідомлення лишилось у чаті');
     await p.close();
   });
 

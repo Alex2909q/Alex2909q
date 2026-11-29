@@ -1,4 +1,4 @@
-import { SCHEMA, PRODUCT_COLUMNS_V2 } from './schema.js';
+import { SCHEMA, PRODUCT_COLUMNS_V2, CHAT_COLUMNS_V2 } from './schema.js';
 import { DEMO_PRODUCTS } from './seed.js';
 
 export const CATEGORIES = ['stations', 'solar', 'batteries', 'accessories'];
@@ -49,15 +49,17 @@ export async function ensureSchema(env) {
   if (schemaReady) return;
   if (!env.DB) throw new HttpError('База даних не підключена (binding DB)', 500);
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
-  const { results: cols } = await env.DB.prepare('PRAGMA table_info(products)').all();
-  const have = new Set(cols.map((c) => c.name));
-  for (const [name, def] of Object.entries(PRODUCT_COLUMNS_V2)) {
-    if (have.has(name)) continue;
-    try {
-      await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${name} ${def}`).run();
-    } catch (e) {
-      // паралельний запит міг уже додати колонку — це не помилка
-      if (!/duplicate column/i.test(String(e && e.message))) throw e;
+  for (const [table, columns] of [['products', PRODUCT_COLUMNS_V2], ['chat_sessions', CHAT_COLUMNS_V2]]) {
+    const { results: cols } = await env.DB.prepare(`PRAGMA table_info(${table})`).all();
+    const have = new Set(cols.map((c) => c.name));
+    for (const [name, def] of Object.entries(columns)) {
+      if (have.has(name)) continue;
+      try {
+        await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`).run();
+      } catch (e) {
+        // паралельний запит міг уже додати колонку — це не помилка
+        if (!/duplicate column/i.test(String(e && e.message))) throw e;
+      }
     }
   }
   const seeded = await env.DB.prepare(`SELECT value FROM meta WHERE key='seeded'`).first();
@@ -207,7 +209,7 @@ export function cleanProduct(input, { partial = false } = {}) {
   if (!partial || has('images')) {
     const imgs = Array.isArray(input.images) ? input.images : [];
     out.images = JSON.stringify(imgs.map((u) => str(u, 300))
-      .filter((u) => /^\/(img|assets)\/[\w./-]+$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 12));
+      .filter((u) => (/^\/(img|assets)\/[\w./-]+$/.test(u) && !u.includes('..')) || /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 12));
   }
   if (!partial || has('in_stock')) out.in_stock = bool(input.in_stock, true, 'Наявність') ? 1 : 0;
   if (!partial || has('is_hit')) out.is_hit = bool(input.is_hit, false, 'Хіт') ? 1 : 0;
