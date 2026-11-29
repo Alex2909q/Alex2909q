@@ -6,6 +6,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Адмінка — ВольтМаркет</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
@@ -66,7 +68,7 @@
       <p class="hint">Усі заявки також приходять у Telegram. На повідомлення з чату відповідайте в Telegram через <b>Reply</b> — відповідь зʼявиться у відвідувача на сайті.</p>
       <div class="inbox">
         <div><h2>Заявки</h2><div class="js-leads list"></div></div>
-        <div><h2>Чати</h2><div class="js-chats list"></div><h2 style="margin-top:20px">Відгуки</h2><div class="js-reviews list"></div></div>
+        <div><h2>Відгуки <b class="tab-count js-rev-count" hidden title="На модерації"></b></h2><div class="js-reviews list"></div><h2 style="margin-top:20px">Чати</h2><div class="js-chats list"></div></div>
       </div>
     </section>
 
@@ -160,7 +162,7 @@
             <div class="field"><label for="e-gtin">Штрихкод EAN/GTIN <span class="muted">(з коробки)</span></label><input class="input" id="e-gtin" name="gtin" inputmode="numeric" maxlength="14"></div>
           </div>
           <div class="field" style="margin-top:12px"><label for="e-seo-title">Заголовок у Google <span class="muted">(порожньо — сформується автоматично; до 60 символів)</span></label><input class="input js-count" id="e-seo-title" name="seo_title" maxlength="120" data-max="60"><span class="form-note js-count-note"></span></div>
-          <div class="field" style="margin-top:12px"><label for="e-seo-desc">Опис у Google <span class="muted">(до 160 символів)</span></label><textarea class="textarea js-count" id="e-seo-desc" name="seo_description" maxlength="300" rows="2" data-max="160"></textarea><span class="form-note js-count-note"></span></div>
+          <div class="field" style="margin-top:12px"><label for="e-seo-desc">Опис у Google <span class="muted">(до 160 символів)</span></label><textarea class="textarea js-count" id="e-seo-desc" name="seo_description" maxlength="300" rows="3" data-max="160"></textarea><span class="form-note js-count-note"></span></div>
           <div class="grid2" style="margin-top:12px">
             <div class="field"><label for="e-sort">Порядок у каталозі <span class="muted">(менше — вище)</span></label><input class="input" id="e-sort" name="sort" inputmode="numeric"></div>
             <div class="field"><label for="e-slug">Адреса сторінки (slug)</label><input class="input" id="e-slug" name="slug" maxlength="80" placeholder="створиться з назви"><span class="form-note">Якщо змінити — стара адреса автоматично перенаправлятиме на нову.</span></div>

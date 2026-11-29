@@ -79,6 +79,16 @@ else {
   });
 }
 
+// Вступ категорії на мобільному згорнутий до 3 рядків
+const intro = $('.js-intro');
+const more = $('.js-intro-more');
+if (intro && more && intro.scrollHeight > intro.clientHeight + 4) {
+  more.hidden = false;
+  more.addEventListener('click', () => { intro.classList.add('is-open'); more.hidden = true; });
+}
+// Активний чіп підбірки — у зоні видимості (горизонтальна прокрутка на мобільному)
+$('.js-chips [aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
 // Форма «Не знаєте, яку станцію обрати?»
 const consult = $('.js-consult-form');
 formatPhoneInput(consult.elements.phone);

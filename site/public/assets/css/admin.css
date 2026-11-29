@@ -180,3 +180,4 @@ select.input { padding-right: 8px; }
   .spec-row button { grid-column: 2; grid-row: 1 / 3; }
 }
 .settings .btn-ghost { box-shadow: inset 0 0 0 1px var(--line); justify-self: start; }
+.settings .panel h2 + .field, .settings .panel h2 + .hint { margin-top: -4px; }

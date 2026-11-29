@@ -437,12 +437,15 @@ async function loadInbox() {
         <p>${c.last_sender === 'operator' ? '<span class="muted">Ви:</span> ' : ''}${esc(c.last_text || '')}</p>
         <p class="muted">Повідомлень: ${c.count}${c.last_sender === 'visitor' ? ' · <b style="color:var(--sale)">очікує відповіді</b>' : ''}</p>
       </article>`).join('') : '<p class="muted">Чатів поки немає.</p>';
+    const pending = reviews.filter((r) => !r.approved).length;
+    $('.js-rev-count').textContent = pending;
+    $('.js-rev-count').hidden = !pending;
     $('.js-reviews').innerHTML = reviews.length ? reviews.map((r) => `
       <article class="item${r.approved ? '' : ' item--attention'}" data-review="${r.id}">
         <div class="item__head"><span class="pill${r.approved ? '' : ' pill--warn'}">${r.approved ? 'Опубліковано' : 'На модерації'}</span><b>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</b><span>${esc(r.author || 'Без імені')}</span><time>${fmtTime(r.created_at)}</time></div>
         <p class="muted">${r.product_slug ? `<a href="/p/${encodeURIComponent(r.product_slug)}#reviews" target="_blank" rel="noopener">${esc(r.product_name)}</a>` : 'Товар видалено'}</p>
         <p>${esc(r.text)}</p>
-        <div class="editor__actions" style="margin-top:8px">${r.approved ? '' : '<button class="btn btn-primary js-approve">Опублікувати</button>'}<button class="btn btn-ghost danger js-del-review">Видалити</button></div>
+        <div class="editor__actions" style="margin-top:8px"><button class="btn btn-ghost danger js-del-review">Видалити</button>${r.approved ? '' : '<button class="btn btn-primary js-approve" style="margin-left:auto">Опублікувати</button>'}</div>
       </article>`).join('') : '<p class="muted">Відгуків поки немає. Попросіть покупців залишити відгук після доставки — зірки зʼявляться в Google.</p>';
   } catch (e) { toast(e.message, 'error'); }
 }
@@ -466,7 +469,7 @@ function updateCount(el) {
   const note = el.parentElement.querySelector('.js-count-note');
   const n = el.value.length;
   const max = Number(el.dataset.max);
-  note.textContent = n ? `${n} / ${max}${n > max ? ' — Google обріже текст' : ''}` : '';
+  note.textContent = `${n} / ${max}${n > max ? ' — Google обріже текст' : n ? '' : ' · порожньо — сформується автоматично'}`;
   note.style.color = n > max ? 'var(--sale)' : '';
 }
 $$('.js-count').forEach((el) => el.addEventListener('input', () => updateCount(el)));

@@ -232,7 +232,9 @@ function injectDialogs() {
       <div class="drawer__body">
         <ul class="cat-list">${CATEGORIES.map((c) => `<li><a class="cat-link" href="${categoryPath(c.id)}">${icon(c.icon)}${c.name}</a></li>`).join('')}</ul>
         <p class="menu-h">Популярне</p>
-        <ul class="cat-list">${[...document.querySelectorAll('.js-popular a')].map((a) => `<li><a class="cat-link" href="${esc(a.getAttribute('href'))}">${icon('chevron')}${esc(a.textContent)}</a></li>`).join('')}</ul>
+        <ul class="cat-list cat-list--plain">${[...document.querySelectorAll('.js-popular a')].map((a) => `<li><a class="cat-link" href="${esc(a.getAttribute('href'))}">${esc(a.textContent)}</a></li>`).join('')}</ul>
+        <p class="menu-h">Покупцям</p>
+        <ul class="cat-list cat-list--plain">${[['/dostavka-i-oplata', 'Доставка й оплата'], ['/harantiia-i-povernennia', 'Гарантія й повернення'], ['/kontakty', 'Контакти'], ['/pro-nas', 'Про нас']].map(([h, t]) => `<li><a class="cat-link" href="${h}">${t}</a></li>`).join('')}</ul>
         <div class="sidebar__info">Консультація та замовлення<strong><a data-setting="phone" href="tel:">+380 00 000 00 00</a></strong><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { ensureSchema } from '../lib/core.js';
 import { visibleProducts, siteBase, CATEGORIES, LANDINGS } from '../lib/seo.js';
-import { MIN_INDEXABLE } from '../lib/catalog-pages.js';
+import { isIndexableLanding } from '../lib/catalog-pages.js';
 import { INFO_LINKS } from '../lib/info-pages.js';
 
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -23,7 +23,7 @@ export async function onRequestGet({ request, env }) {
     ...CATEGORIES.filter((c) => products.some((p) => p.category === c.id)).map((c) => ({
       loc: `${base}/${c.slug}`, lastmod: day(latest(products.filter((p) => p.category === c.id))), priority: '0.9',
     })),
-    ...LANDINGS.filter((l) => products.filter(l.filter).length >= MIN_INDEXABLE).map((l) => ({
+    ...LANDINGS.filter((l) => isIndexableLanding(l, products)).map((l) => ({
       loc: `${base}/zariadni-stantsii/${l.slug}`, lastmod: day(latest(products.filter(l.filter))), priority: '0.7',
     })),
     ...products.map((p) => ({

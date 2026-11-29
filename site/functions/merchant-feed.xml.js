@@ -63,6 +63,6 @@ export async function onRequestGet({ request, env }) {
 ${items}
 </channel>
 </rss>`;
-  return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
+  return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900', 'x-robots-tag': 'noindex' } });
 }
 export const onRequestHead = onRequestGet;

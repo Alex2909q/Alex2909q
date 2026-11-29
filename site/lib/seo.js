@@ -5,9 +5,9 @@ import { ensureSchema, rowToProduct } from './core.js';
 import { loadSettings } from '../functions/api/settings.js';
 import {
   CATEGORIES, categoryById, categoryPath, productCard, specRows, money, discount, plural, esc, icon,
-  stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS, filterAndSort, SORTS, realPhone,
+  stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS, filterAndSort, SORTS, realPhone, realEmail, fitsHtml,
 } from '../public/assets/js/shared.js';
-import { CATEGORY_CONTENT, LANDINGS, MIN_INDEXABLE } from './catalog-pages.js';
+import { CATEGORY_CONTENT, LANDINGS, MIN_INDEXABLE, HOME_CONTENT, isIndexableLanding } from './catalog-pages.js';
 import { INFO_PAGES } from './info-pages.js';
 
 export const SITE_NAME = 'ВольтМаркет';
@@ -55,7 +55,7 @@ const isRaster = (u) => Boolean(u) && !/\.svg$/i.test(u);
 
 export async function visibleProducts(env) {
   const list = await loadVisible(env);
-  INDEXABLE_CACHE = LANDINGS.filter((l) => list.filter(l.filter).length >= MIN_INDEXABLE).slice(0, 6);
+  INDEXABLE_CACHE = LANDINGS.filter((l) => isIndexableLanding(l, list)).slice(0, 6);
   return list;
 }
 async function loadVisible(env) {
@@ -108,8 +108,8 @@ function withSettings(rw, s) {
     .on('[data-setting]', {
       element(e) {
         const key = e.getAttribute('data-setting');
-        const v = s[key];
-        if (v === '') { e.setAttribute('hidden', ''); return; }
+        const v = key === 'phone' ? realPhone(s) : key === 'email' ? realEmail(s) : s[key];
+        if (s[key] !== undefined && !v) { e.setAttribute('hidden', ''); return; }
         if (!v) return;
         e.setInnerContent(v);
         if (key === 'phone' && e.tagName === 'a') e.setAttribute('href', `tel:${v.replace(/[^\d+]/g, '')}`);
@@ -119,7 +119,8 @@ function withSettings(rw, s) {
     .on('[data-hide-empty]', {
       element(e) {
         const key = e.getAttribute('data-hide-empty');
-        if (s[key] === '') e.remove();
+        const v = key === 'phone' ? realPhone(s) : key === 'email' ? realEmail(s) : s[key];
+        if (s[key] !== undefined && !v) e.remove();
       },
     })
     .on('[data-tg-link]', {
@@ -146,7 +147,7 @@ function siteLd(base, s) {
     image: `${base}/assets/img/og.jpg`,
     ...(s.legal_name ? { legalName: s.legal_name } : {}),
     ...(phone ? { telephone: phone } : {}),
-    ...(s.email && !s.email.endsWith('example.com') ? { email: s.email } : {}),
+    ...(realEmail(s) ? { email: realEmail(s) } : {}),
     ...(s.address ? { address: { '@type': 'PostalAddress', streetAddress: s.address, addressCountry: 'UA' } } : {}),
     ...(phone ? { contactPoint: { '@type': 'ContactPoint', telephone: phone, contactType: 'customer service', availableLanguage: ['uk'], areaServed: 'UA' } } : {}),
     ...(sameAs.length ? { sameAs } : {}),
@@ -222,7 +223,7 @@ function productLd(base, p, s, reviews) {
     sku: p.sku || `VM-${p.id}`,
     ...(p.gtin ? { gtin: p.gtin } : {}),
     url,
-    image: images.length ? images : [`${base}/assets/img/og.jpg`],
+    ...(images.length ? { image: images } : {}),
     description: clip(p.description || p.short || p.name, 1000),
     category: categoryById(p.category)?.name,
     ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),
@@ -262,7 +263,7 @@ export function productDescription(p) {
   const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(', ');
   const d = discount(p);
   const tail = p.in_stock ? '✓ Офіційна гарантія ✓ Доставка 1–2 дні ✓ Оплата при отриманні' : 'Очікується — повідомимо про надходження.';
-  return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка −${d}%, ` : ''}ціна ${money(p.price)}. ${tail}`, 165);
+  return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка −${d}%, ціна` : 'Ціна'} ${money(p.price)}. ${tail}`, 165);
 }
 
 function reviewsHtml(p, reviews) {
@@ -283,7 +284,11 @@ export const DELIVERY_HTML = `
         <li>${icon('shield')}<span>Офіційна гарантія виробника · <a href="/harantiia-i-povernennia">повернення 14 днів</a></span></li>
       </ul>`;
 
-function productBodyHtml(p, related, reviews) {
+export function productFits(p, all) {
+  return LANDINGS.filter((l) => isIndexableLanding(l, all) && l.filter(p)).map((l) => [`/zariadni-stantsii/${l.slug}`, l.short]);
+}
+
+function productBodyHtml(p, related, reviews, fits = []) {
   const d = discount(p);
   const cat = categoryById(p.category);
   const specs = specRows(p);
@@ -294,8 +299,9 @@ function productBodyHtml(p, related, reviews) {
         <div class="panel gallery"><div class="gallery__main"><img class="js-main-img" src="${esc(img)}" alt="${esc(p.name)} — фото 1" width="600" height="600" fetchpriority="high"></div></div>
         <div class="panel pdp__aside">
           <h1 class="pdp__title">${esc(p.name)}</h1>
-          <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a href="#reviews">${stars(p.rating)} ${p.rating_count}</a>` : ''}</div>
+          <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a class="rating-link" href="#reviews">${stars(p.rating)} ${String(p.rating).replace('.', ',')} · ${p.rating_count} ${plural(p.rating_count, ['відгук', 'відгуки', 'відгуків'])}</a>` : ''}</div>
           ${p.short ? `<p class="pdp__short">${esc(p.short)}</p>` : ''}
+          ${fitsHtml(fits)}
           <div class="buy-box">
             <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
             <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
@@ -342,6 +348,7 @@ export async function renderProduct({ request, env, params }) {
     visibleProducts(env),
   ]);
   const related = all.filter((x) => x.category === p.category && x.id !== p.id).slice(0, 4);
+  const fits = productFits(p, all);
   const title = productTitle(p);
   const description = productDescription(p);
   const path = `/p/${encodeURIComponent(p.slug)}`;
@@ -351,8 +358,8 @@ export async function renderProduct({ request, env, params }) {
     .on('title', { element(e) { e.setInnerContent(title); } })
     .on('meta[name="description"]', { element(e) { e.setAttribute('content', description); } })
     .on('head', { element(e) { e.append(`${head}\n  ${productLd(base, p, s, reviews)}\n`, { html: true }); } })
-    .on('.js-product', { element(e) { e.setInnerContent(productBodyHtml(p, related, reviews), { html: true }); } })
-    .on('body', { element(e) { e.append(dataScript('product-data', { product: p, related: related.map(light), reviews }), { html: true }); } })
+    .on('.js-product', { element(e) { e.setInnerContent(productBodyHtml(p, related, reviews, fits), { html: true }); } })
+    .on('body', { element(e) { e.append(dataScript('product-data', { product: p, related: related.map(light), reviews, fits }), { html: true }); } })
     .transform(page);
   return new Response(out.body, { headers: htmlHeaders(url) });
 }
@@ -410,7 +417,7 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
   } else if (category) {
     h1 = content.h1;
     path = `/${category.slug}`;
-    title = fitTitle(`${category.name} — купити в Україні${minPrice ? `, ціна від ${money(minPrice)}` : ''}`);
+    title = fitTitle(`${content.h1} — купити${minPrice ? `, ціна від ${money(minPrice)}` : ''}`);
     description = clip(`${category.name}${brands ? ` ${brands}` : ''}: ${n} ${nWord}${minPrice ? ` від ${money(minPrice)}` : ''}. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні.`, 165);
     intro = content.intro;
     bodyHtml = content.body;
@@ -418,18 +425,18 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
     crumbs = [['Головна', '/'], [category.name, path]];
   } else {
     path = '/';
-    title = `Зарядні станції EcoFlow, BLUETTI, Anker — купити в Україні | ${SITE_NAME}`;
+    title = `${SITE_NAME} — інтернет-магазин зарядних станцій і сонячних панелей`;
     description = 'Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні, оплата при отриманні.';
   }
   if (isSearch) title = `Пошук: ${q} — ${SITE_NAME}`;
-  const noindex = isSearch || Boolean(landing && n < MIN_INDEXABLE);
-  const indexable = LANDINGS.filter((l) => all.filter(l.filter).length >= MIN_INDEXABLE);
+  const noindex = isSearch || Boolean(landing && !isIndexableLanding(landing, all));
+  const indexable = LANDINGS.filter((l) => isIndexableLanding(l, all));
   const head = headTags(base, s, { title, description, path, noindex });
   const ld = kind === 'home' ? siteLd(base, s) : breadcrumbLd(base, crumbs);
 
   // Чіпи-посилання: категорії, а на станціях — ще й підбірки
   const chipLinks = (cat === 'stations' || landing)
-    ? [['/zariadni-stantsii', 'Усі станції', !landing], ...indexable.filter((l) => l.slug !== landing?.slug).map((l) => [`/zariadni-stantsii/${l.slug}`, l.short, false]), ...(landing ? [[`/zariadni-stantsii/${landing.slug}`, landing.short, true]] : [])]
+    ? [['/zariadni-stantsii', 'Усі станції', !landing], ...LANDINGS.filter((l) => indexable.includes(l) || l === landing).map((l) => [`/zariadni-stantsii/${l.slug}`, l.short, l === landing])]
     : [['/', 'Усі товари', !cat], ...CATEGORIES.filter((c) => counts[c.id]).map((c) => [`/${c.slug}`, c.name, cat === c.id])];
   const chipsHtml = chipLinks.map(([href, name, on]) => `<a class="chip" href="${href}"${on ? ' aria-current="page"' : ''}>${esc(name)}</a>`).join('');
   const hits = all.filter((p) => p.is_hit && p.in_stock).slice(0, 4);
@@ -440,7 +447,7 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
     .on('head', { element(e) { e.append(`${head}\n  ${ld}\n`, { html: true }); } })
     .on('.js-cats', { element(e) { e.setInnerContent(categoryLinksHtml(landing ? 'stations' : cat, counts), { html: true }); } })
     .on('.js-chips', { element(e) { e.setInnerContent(chipsHtml, { html: true }); } })
-    .on('.js-grid', { element(e) { e.setInnerContent(list.length ? list.map(productCard).join('') : `<div class="empty" style="grid-column:1/-1">${filtered ? 'Нічого не знайдено. Спробуйте інший запит або напишіть у чат.' : 'Зараз тут немає товарів. Напишіть у чат — підберемо альтернативу.'}</div>`, { html: true }); } })
+    .on('.js-grid', { element(e) { e.setInnerContent(list.length ? list.map((p, i) => productCard(p, kind === 'home' ? 99 : i)).join('') : `<div class="empty" style="grid-column:1/-1">${filtered ? 'Нічого не знайдено. Спробуйте інший запит або напишіть у чат.' : 'Зараз тут немає товарів. Напишіть у чат — підберемо альтернативу.'}</div>`, { html: true }); } })
     .on('.js-popular', { element(e) { e.setInnerContent(indexable.slice(0, 6).map((l) => `<li><a href="/zariadni-stantsii/${l.slug}">${esc(l.h1.replace('Зарядні станції', 'Станції'))}</a></li>`).join(''), { html: true }); } })
     .on('.js-note', {
       element(e) {
@@ -454,6 +461,9 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
   if (kind !== 'home' || isSearch) {
     rw = rw.on('.js-home', { element(e) { e.remove(); } });
   }
+  if (kind === 'home' && !isSearch) {
+    rw = rw.on('#consult', { element(e) { e.after(`<section class="panel seo-text">${HOME_CONTENT}</section>`, { html: true }); } });
+  }
   if (isSearch) {
     rw = rw.on('#catalog-title', { element(e) { e.tagName = 'h1'; e.setInnerContent(`Результати пошуку «${q}»`); } });
   }
@@ -466,9 +476,21 @@ export async function renderListing({ request, env }, { kind, cat, landing }) {
           e.after(`${bodyHtml ? `<section class="panel seo-text">${bodyHtml}</section>` : ''}${faqHtml(faq)}`, { html: true });
         },
       })
-      .on('#catalog .section__head', { element(e) { if (intro) e.after(`<p class="seo-intro">${esc(intro)}</p>`, { html: true }); } });
+      .on('#catalog .section__head', { element(e) { if (intro) e.after(`<div class="seo-intro"><p class="js-intro">${esc(intro)}</p><button type="button" class="link-btn js-intro-more" hidden>Детальніше</button></div>`, { html: true }); } });
   }
   return new Response(rw.transform(page).body, { headers: htmlHeaders(url, { noindex }) });
+}
+
+// Картка «Потрібна допомога?» поруч з інфосторінками
+function helpCard(s) {
+  const phone = realPhone(s);
+  return `<aside class="panel help-card" aria-label="Звʼязатися з нами">
+      <h2>Потрібна допомога?</h2>
+      <p>Підберемо станцію, підкажемо з доставкою чи гарантією.</p>
+      ${phone ? `<a class="btn btn-outline btn-block" href="tel:${esc(phone.replace(/[^\d+]/g, ''))}">${icon('phone')}${esc(phone)}</a>` : ''}
+      <button class="btn btn-primary btn-block js-chat-open">${icon('chat')}Написати в чат</button>
+      ${s.hours ? `<p class="muted">${esc(s.hours)}</p>` : ''}
+    </aside>`;
 }
 
 export async function renderInfo({ request, env }, key) {
@@ -487,7 +509,7 @@ export async function renderInfo({ request, env }, key) {
     .on('title', { element(e) { e.setInnerContent(fullTitle); } })
     .on('meta[name="description"]', { element(e) { e.setAttribute('content', pageDef.description); } })
     .on('head', { element(e) { e.append(`${head}\n  ${breadcrumbLd(base, [['Головна', '/'], [pageDef.h1, path]])}\n`, { html: true }); } })
-    .on('.js-page', { element(e) { e.setInnerContent(`${crumbsHtml([['Головна', '/'], [pageDef.h1, path]])}<article class="panel seo-text info-page"><h1>${esc(pageDef.h1)}</h1>${pageDef.html}</article>`, { html: true }); } })
+    .on('.js-page', { element(e) { e.setInnerContent(`${crumbsHtml([['Головна', '/'], [pageDef.h1, path]])}<div class="info-layout"><article class="panel seo-text info-page"><h1>${esc(pageDef.h1)}</h1>${pageDef.html}</article>${helpCard(s)}</div>`, { html: true }); } })
     .transform(shell);
   return new Response(out.body, { headers: htmlHeaders(url) });
 }

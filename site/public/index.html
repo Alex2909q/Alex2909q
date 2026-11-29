@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#221f1f">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/css/app.css">
   <title>ВольтМаркет — зарядні станції EcoFlow, BLUETTI, Anker з доставкою по Україні</title>
   <meta name="description" content="Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Допомога з вибором, доставка по Україні, офіційна гарантія.">
-  <link rel="preload" href="/api/products" as="fetch" crossorigin>
 </head>
 <body>
   <a class="sr-only" href="#main">Перейти до вмісту</a>
@@ -72,7 +73,11 @@
           <section class="section" id="catalog" aria-labelledby="catalog-title">
             <div class="section__head">
               <h2 class="section__title" id="catalog-title">Каталог</h2>
-              <div class="toolbar">
+            </div>
+            <nav class="toolbar js-chips" aria-label="Підбірки"></nav>
+            <div class="catalog-bar">
+              <p class="results-note js-note" hidden></p>
+              <div class="toolbar catalog-bar__sort">
                 <select class="select js-brand" aria-label="Бренд"><option value="">Усі бренди</option></select>
                 <select class="select js-sort" aria-label="Сортування">
                   <option value="popular">За популярністю</option>
@@ -82,8 +87,6 @@
                 </select>
               </div>
             </div>
-            <div class="toolbar js-chips" style="margin-bottom:14px" role="group" aria-label="Категорія"></div>
-            <p class="results-note js-note" hidden></p>
             <div class="grid js-grid" aria-live="polite"></div>
           </section>
 

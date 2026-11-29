@@ -1,5 +1,5 @@
 import { initPage, openDialog, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, productCard, bindCartButtons, embedded, thumbUrl, categoryPath, formatPhoneInput } from './common.js';
-import { specRows, stars, plural } from './shared.js';
+import { specRows, stars, plural, fitsHtml } from './shared.js';
 
 initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -24,12 +24,15 @@ function reviewList(reviews) {
     : '<p class="muted js-no-reviews">Відгуків ще немає — станьте першим.</p>';
 }
 
+const RATE_TEXT = { 1: 'Погано', 2: 'Так собі', 3: 'Нормально', 4: 'Добре', 5: 'Відмінно' };
 const REVIEW_FORM = `
   <details class="review-form">
     <summary class="btn btn-outline">Написати відгук</summary>
     <form class="js-review" novalidate>
-      <fieldset class="rate" aria-label="Оцінка">
-        ${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="rate-${n}" value="${n}"${n === 5 ? ' checked' : ''}><label for="rate-${n}" title="${n} з 5">★</label>`).join('')}
+      <fieldset class="rate-wrap">
+        <legend>Ваша оцінка *</legend>
+        <div class="rate">${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="rate-${n}" value="${n}"><label for="rate-${n}" title="${RATE_TEXT[n]}" aria-label="${n} з 5 — ${RATE_TEXT[n]}">★</label>`).join('')}</div>
+        <span class="rate-text js-rate-text">Оберіть від 1 до 5 зірок</span>
       </fieldset>
       <div class="field"><label for="rv-name">Ваше імʼя</label><input class="input" id="rv-name" name="author" maxlength="60" autocomplete="name"></div>
       <div class="field"><label for="rv-text">Відгук *</label><textarea class="textarea" id="rv-text" name="text" maxlength="2000" required placeholder="Що живите від станції, як довго тримає, що сподобалось"></textarea></div>
@@ -40,7 +43,7 @@ const REVIEW_FORM = `
     </form>
   </details>`;
 
-function render(p, related = [], reviews = []) {
+function render(p, related = [], reviews = [], fits = []) {
   // title і description сторінки вже правильно виставив сервер — не чіпаємо
   const d = discount(p);
   const cat = CATEGORIES.find((c) => c.id === p.category);
@@ -65,8 +68,9 @@ function render(p, related = [], reviews = []) {
       </div>
       <div class="panel pdp__aside">
         <h1 class="pdp__title">${esc(p.name)}</h1>
-        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a href="#reviews">${stars(p.rating)} ${p.rating_count}</a>` : ''}</div>
+        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a class="rating-link" href="#reviews">${stars(p.rating)} ${String(p.rating).replace('.', ',')} · ${p.rating_count} ${plural(p.rating_count, ['відгук', 'відгуки', 'відгуків'])}</a>` : ''}</div>
         ${p.short ? `<p class="pdp__short">${esc(p.short)}</p>` : ''}
+        ${fitsHtml(fits)}
         <div class="buy-box">
           <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
           <div>
@@ -207,10 +211,14 @@ function render(p, related = [], reviews = []) {
 
   // Форма відгуку
   const rf = $('.js-review', root);
+  rf.addEventListener('change', (e) => {
+    if (e.target.name === 'rating') $('.js-rate-text', rf).textContent = RATE_TEXT[e.target.value];
+  });
   rf.addEventListener('submit', async (e) => {
     e.preventDefault();
     const err = $('.form-error', rf);
     const fd = new FormData(rf);
+    if (!fd.get('rating')) { err.textContent = 'Оберіть оцінку — від 1 до 5 зірок'; rf.querySelector('.rate input').focus(); return; }
     if (String(fd.get('text') || '').trim().length < 10) { err.textContent = 'Напишіть хоча б кілька слів (від 10 символів)'; rf.elements.text.focus(); return; }
     const btn = rf.querySelector('[type=submit]');
     btn.disabled = true; err.textContent = '';
@@ -222,7 +230,7 @@ function render(p, related = [], reviews = []) {
 }
 
 const data = embedded('product-data');
-if (data) render(data.product, data.related, data.reviews);
+if (data) render(data.product, data.related, data.reviews, data.fits);
 else if (!slug) notFound();
 else {
   api(`/api/products/${encodeURIComponent(slug)}`)

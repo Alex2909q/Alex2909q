@@ -64,14 +64,15 @@ export function stars(rating) {
   return `<span class="stars" role="img" aria-label="Рейтинг ${String(r).replace('.', ',')} з 5">${'★★★★★'.split('').map((s, i) => `<i class="${i < Math.floor(r) ? 'on' : i < r ? 'half' : ''}">★</i>`).join('')}</span>`;
 }
 
-export function productCard(p) {
+// i — позиція в сітці: перші 2 фото вантажимо одразу (вони на першому екрані)
+export function productCard(p, i = 99) {
   const d = discount(p);
   const img = thumbUrl(p.images?.[0]) || fallbackImg;
   return `
   <article class="card${p.in_stock ? '' : ' card--out'}">
     <a class="card__media" href="${productUrl(p)}" tabindex="-1" aria-hidden="true">
       <span class="card__badges">${d ? `<span class="tag tag--sale">−${d}%</span>` : ''}${p.is_hit ? '<span class="tag tag--hit">Хіт</span>' : ''}</span>
-      <img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy" decoding="async" width="220" height="220">
+      <img src="${esc(img)}" alt="${esc(p.name)}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="220" height="220">
     </a>
     <a class="card__title" href="${productUrl(p)}">${esc(p.name)}</a>
     <div class="card__specs">${esc(keySpecLine(p))}</div>
@@ -104,7 +105,11 @@ export function filterAndSort(list, { q = '', brand = '', sort = 'popular' } = {
 }
 
 // Справжній телефон (не заглушка з шаблону)
-export const realPhone = (s) => (s && s.phone && !/0{6}/.test(s.phone) ? s.phone : '');
+export const realPhone = (s) => (s && s.phone && !/0{6}/.test(s.phone.replace(/\D/g, '')) ? s.phone : '');
+export const realEmail = (s) => (s && s.email && !/@example\.(com|org)$/i.test(s.email) ? s.email : '');
+
+// Підбірки, у які потрапляє товар («Підходить для …»)
+export const fitsHtml = (fits) => (fits && fits.length ? `<div class="fits"><span>Підходить:</span>${fits.map(([href, label]) => `<a class="chip" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` : '');
 
 export const categoryLinksHtml = (current, counts = {}) => CATEGORIES.map((c) => `
     <li><a class="cat-link" href="/${c.slug}" aria-current="${current === c.id}">${icon(c.icon)}${c.name}<span class="count">${counts[c.id] || ''}</span></a></li>`).join('');

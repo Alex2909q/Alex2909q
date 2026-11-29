@@ -45,12 +45,12 @@ export const INFO_PAGES = {
     description: `Контакти магазину зарядних станцій ВольтМаркет${realPhone(s) ? `: телефон ${realPhone(s)}` : ''}. Графік роботи${s.address ? ', адреса самовивозу' : ''}, чат з консультантом.`,
     h1: 'Контакти',
     html: `
-      ${line('Телефон', realPhone(s))}
+      ${realPhone(s) ? `<p><b>Телефон:</b> <a href="tel:${esc(realPhone(s).replace(/[^\d+]/g, ''))}">${esc(realPhone(s))}</a></p>` : ''}
       ${line('Email', s.email && !s.email.endsWith('example.com') ? s.email : '')}
       ${line('Графік роботи', s.hours)}
       ${line('Адреса / самовивіз', s.address)}
       ${s.telegram_username ? `<p><b>Telegram:</b> <a href="https://t.me/${esc(s.telegram_username)}" rel="noopener">@${esc(s.telegram_username)}</a></p>` : ''}
-      <p>Найшвидше — напишіть у чат на сайті (кнопка внизу праворуч): відповідаємо в робочий час за кілька хвилин.</p>
+      <p>Найшвидше — написати в чат: відповідаємо в робочий час за кілька хвилин.</p>
       ${s.legal_name || s.edrpou ? `<h2>Реквізити продавця</h2>${line('Продавець', s.legal_name)}${line('ЄДРПОУ / ІПН', s.edrpou)}` : ''}`,
   }),
   'pro-nas': (s) => ({
