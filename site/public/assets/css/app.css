@@ -708,3 +708,16 @@ main.page { flex: 1 0 auto; }
 /* кнопка чату не накриває нижній рядок футера */
 @media (max-width: 720px) { .footer { padding-bottom: 84px; } }
 .info-layout > .info-page { margin-top: 0; }
+
+/* ---- Галерея: стрілки й лічильник ---- */
+.gallery__main { position: relative; }
+.gallery__main:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 12px; }
+.gallery__nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255, 255, 255, .92); color: var(--ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, .12); transition: background-color 150ms ease, transform 150ms ease; z-index: 1; }
+.gallery__nav .icon { width: 22px; height: 22px; }
+.gallery__nav--prev { left: 8px; }
+.gallery__nav--prev .icon { transform: rotate(180deg); }
+.gallery__nav--next { right: 8px; }
+.gallery__nav:active { transform: translateY(-50%) scale(.94); }
+.gallery__nav:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (hover: hover) { .gallery__nav:hover { background: #fff; border-color: var(--brand); color: var(--brand); } }
+.gallery__count { position: absolute; right: 10px; bottom: 10px; padding: 3px 10px; border-radius: 12px; background: rgba(17, 17, 17, .6); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }

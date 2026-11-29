@@ -9,8 +9,8 @@ const slug = decodeURIComponent((location.pathname.match(/^\/p\/([^/]+)/) || [])
 
 // Типові прилади для калькулятора часу роботи (Вт)
 const DEVICES = [
-  ['Роутер', 12], ['Ноутбук', 60], ['Холодильник', 150], ['Газовий котел', 120],
-  ['Телевізор', 100], ['LED-лампа', 10], ['Мікрохвильовка', 1100], ['Чайник', 2000],
+  ['Роутер', 12], ['Ноутбук', 60], ['Холодильник', 100], ['Газовий котел', 120],
+  ['Телевізор', 100], ['LED-лампа', 10], ['Мікрохвильовка', 1100], ['Чайник', 1500],
 ];
 
 // Справжній 404 віддає сервер; сюди потрапляємо лише якщо API підтвердив, що товару немає
@@ -63,7 +63,10 @@ function render(p, related = [], reviews = [], fits = []) {
     </nav>
     <div class="pdp">
       <div class="panel gallery">
-        <div class="gallery__main"><img class="js-main-img" src="${esc(images[0])}" alt="${esc(p.name)} — фото 1" width="600" height="600" fetchpriority="high"></div>
+        <div class="gallery__main"><img class="js-main-img" src="${esc(images[0])}" alt="${esc(p.name)} — фото 1" width="600" height="600" fetchpriority="high">${images.length > 1 ? `
+          <button type="button" class="gallery__nav gallery__nav--prev js-gal-prev" aria-label="Попереднє фото">${icon('chevron')}</button>
+          <button type="button" class="gallery__nav gallery__nav--next js-gal-next" aria-label="Наступне фото">${icon('chevron')}</button>
+          <span class="gallery__count js-gal-count" aria-hidden="true">1 / ${images.length}</span>` : ''}</div>
         ${images.length > 1 ? `<div class="gallery__thumbs">${images.map((src, i) => `<button aria-label="Фото ${i + 1}" aria-current="${i === 0}" data-src="${esc(src)}" data-alt="${esc(p.name)} — фото ${i + 1}"><img src="${esc(thumbUrl(src))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       </div>
       <div class="panel pdp__aside">
@@ -144,11 +147,40 @@ function render(p, related = [], reviews = [], fits = []) {
   }
 
   // Галерея
-  $$('.gallery__thumbs button', root).forEach((b) => b.addEventListener('click', () => {
+  const thumbs = $$('.gallery__thumbs button', root);
+  let cur = 0;
+  const show = (i) => {
+    if (!thumbs.length) return;
+    cur = (i + thumbs.length) % thumbs.length; // по колу: з останнього — на перше
+    const b = thumbs[cur];
     $('.js-main-img', root).src = b.dataset.src;
     $('.js-main-img', root).alt = b.dataset.alt;
-    $$('.gallery__thumbs button', root).forEach((x) => x.setAttribute('aria-current', String(x === b)));
-  }));
+    thumbs.forEach((x) => x.setAttribute('aria-current', String(x === b)));
+    const row = b.parentElement;
+    row.scrollLeft = b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+    const c = $('.js-gal-count', root);
+    if (c) c.textContent = `${cur + 1} / ${thumbs.length}`;
+  };
+  thumbs.forEach((b, i) => b.addEventListener('click', () => show(i)));
+  $('.js-gal-prev', root)?.addEventListener('click', () => show(cur - 1));
+  $('.js-gal-next', root)?.addEventListener('click', () => show(cur + 1));
+  // клавіші ← → на фото і свайп на телефоні
+  const main = $('.gallery__main', root);
+  if (main && thumbs.length > 1) {
+    main.tabIndex = 0;
+    main.setAttribute('aria-label', 'Фото товару: стрілки ← → гортають');
+    main.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(cur - 1); if (e.key === 'ArrowRight') show(cur + 1); });
+    let x0 = null;
+    let y0 = 0;
+    main.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    main.addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      const dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(cur + (dx < 0 ? 1 : -1));
+      x0 = null;
+    });
+  }
 
   const buy = $('.js-buy', root);
   const buyBar = $('.js-buy-bar', root);
