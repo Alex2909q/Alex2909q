@@ -66,7 +66,7 @@
       <p class="hint">Усі заявки також приходять у Telegram. На повідомлення з чату відповідайте в Telegram через <b>Reply</b> — відповідь зʼявиться у відвідувача на сайті.</p>
       <div class="inbox">
         <div><h2>Заявки</h2><div class="js-leads list"></div></div>
-        <div><h2>Чати</h2><div class="js-chats list"></div></div>
+        <div><h2>Чати</h2><div class="js-chats list"></div><h2 style="margin-top:20px">Відгуки</h2><div class="js-reviews list"></div></div>
       </div>
     </section>
 
@@ -78,9 +78,18 @@
           <div class="field"><label for="s-phone">Телефон</label><input class="input" id="s-phone" name="phone" maxlength="40"></div>
           <div class="field"><label for="s-email">Email</label><input class="input" id="s-email" name="email" type="email" maxlength="80"></div>
           <div class="field"><label for="s-hours">Графік роботи</label><input class="input" id="s-hours" name="hours" maxlength="60"></div>
+          <div class="field"><label for="s-addr">Адреса самовивозу / шоуруму <span class="muted">(необовʼязково)</span></label><input class="input" id="s-addr" name="address" maxlength="120" placeholder="Київ, вул. …"></div>
+          <div class="field"><label for="s-ship">Вартість доставки, ₴ <span class="muted">(0 — безкоштовно; порожньо — «за тарифами перевізника»)</span></label><input class="input" id="s-ship" name="shipping_price" inputmode="numeric" maxlength="6"></div>
+          <h2 style="margin-top:8px">Реквізити продавця</h2>
+          <p class="hint" style="margin:0">Показуються на сторінці «Контакти». Потрібні для довіри покупців і для Google Merchant Center.</p>
+          <div class="field"><label for="s-legal">ФОП / ТОВ</label><input class="input" id="s-legal" name="legal_name" maxlength="120" placeholder="ФОП Іваненко Іван Іванович"></div>
+          <div class="field"><label for="s-edrpou">ЄДРПОУ / ІПН</label><input class="input" id="s-edrpou" name="edrpou" inputmode="numeric" maxlength="12"></div>
+          <h2 style="margin-top:8px">Соцмережі</h2>
           <div class="field"><label for="s-tg">Telegram для клієнтів (username, необовʼязково)</label><input class="input" id="s-tg" name="telegram_username" maxlength="40" placeholder="voltmarket_ua"></div>
+          <div class="field"><label for="s-ig">Instagram</label><input class="input" id="s-ig" name="instagram" maxlength="120" placeholder="https://instagram.com/…"></div>
+          <div class="field"><label for="s-fb">Facebook</label><input class="input" id="s-fb" name="facebook" maxlength="120" placeholder="https://facebook.com/…"></div>
           <h2 style="margin-top:8px">Google</h2>
-          <div class="field"><label for="s-gsc">Код підтвердження Google Search Console</label><input class="input" id="s-gsc" name="google_site_verification" maxlength="200" placeholder="вставте тег &lt;meta name=&quot;google-site-verification&quot; …&gt; або лише код"><span class="form-note">Search Console → Додати ресурс → «Префікс URL» → спосіб «HTML-тег». Карта сайту для Google: <b class="js-sitemap-url">/sitemap.xml</b></span></div>
+          <div class="field"><label for="s-gsc">Код підтвердження Google Search Console</label><input class="input" id="s-gsc" name="google_site_verification" maxlength="200" placeholder="вставте тег &lt;meta name=&quot;google-site-verification&quot; …&gt; або лише код"><span class="form-note">Search Console → Додати ресурс → «Префікс URL» → спосіб «HTML-тег». Карта сайту для Google: <b class="js-sitemap-url">/sitemap.xml</b>. Фід для Google Merchant Center: <b class="js-feed-url">/merchant-feed.xml</b></span></div>
           <button class="btn btn-primary" type="submit">Зберегти</button>
         </form>
         <div class="panel">
@@ -145,10 +154,16 @@
         <div class="field"><label>Додаткові характеристики <span class="muted">(ресурс, розетки, USB, час заряду…)</span></label><div class="specs-edit js-specs"></div><button type="button" class="btn btn-ghost js-add-spec" style="justify-self:start">+ Додати рядок</button></div>
 
         <details class="more">
-          <summary>Додатково: порядок і адреса сторінки</summary>
+          <summary>Google і пошук: артикул, штрихкод, заголовок у видачі</summary>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field"><label for="e-sku">Артикул (SKU)</label><input class="input" id="e-sku" name="sku" maxlength="60" placeholder="VM-…"></div>
+            <div class="field"><label for="e-gtin">Штрихкод EAN/GTIN <span class="muted">(з коробки)</span></label><input class="input" id="e-gtin" name="gtin" inputmode="numeric" maxlength="14"></div>
+          </div>
+          <div class="field" style="margin-top:12px"><label for="e-seo-title">Заголовок у Google <span class="muted">(порожньо — сформується автоматично; до 60 символів)</span></label><input class="input js-count" id="e-seo-title" name="seo_title" maxlength="120" data-max="60"><span class="form-note js-count-note"></span></div>
+          <div class="field" style="margin-top:12px"><label for="e-seo-desc">Опис у Google <span class="muted">(до 160 символів)</span></label><textarea class="textarea js-count" id="e-seo-desc" name="seo_description" maxlength="300" rows="2" data-max="160"></textarea><span class="form-note js-count-note"></span></div>
           <div class="grid2" style="margin-top:12px">
             <div class="field"><label for="e-sort">Порядок у каталозі <span class="muted">(менше — вище)</span></label><input class="input" id="e-sort" name="sort" inputmode="numeric"></div>
-            <div class="field"><label for="e-slug">Адреса сторінки (slug)</label><input class="input" id="e-slug" name="slug" maxlength="80" placeholder="створиться з назви"></div>
+            <div class="field"><label for="e-slug">Адреса сторінки (slug)</label><input class="input" id="e-slug" name="slug" maxlength="80" placeholder="створиться з назви"><span class="form-note">Якщо змінити — стара адреса автоматично перенаправлятиме на нову.</span></div>
           </div>
         </details>
       </div>

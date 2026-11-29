@@ -17,6 +17,14 @@ export const onRequestPut = handler(async ({ request, env }) => {
     if (code && !/^[\w-]{10,100}$/.test(code)) throw new HttpError('Код Google виглядає некоректно. Вставте тег <meta name="google-site-verification" …> з Search Console або лише код з нього.');
     out.google_site_verification = code;
   }
+  for (const k of ['instagram', 'facebook']) {
+    if (out[k] && !/^https:\/\/[^\s"'<>]+$/.test(out[k])) throw new HttpError(`${k === 'instagram' ? 'Instagram' : 'Facebook'}: вкажіть повне посилання, що починається з https://`);
+  }
+  if (out.shipping_price) {
+    out.shipping_price = out.shipping_price.replace(/\s/g, '');
+    if (!/^\d{1,6}$/.test(out.shipping_price)) throw new HttpError('Вартість доставки — ціле число гривень (0 — безкоштовно) або порожньо');
+  }
+  if (out.edrpou && !/^\d{8,10}$/.test(out.edrpou.replace(/\s/g, ''))) throw new HttpError('ЄДРПОУ — 8 цифр, ІПН ФОП — 10 цифр');
   const merged = { ...(await loadSettings(env)), ...out };
   await env.DB.prepare(`INSERT OR REPLACE INTO meta(key, value) VALUES('settings', ?)`).bind(JSON.stringify(merged)).run();
   return json(merged);

@@ -1,26 +1,40 @@
 import { ensureSchema } from '../lib/core.js';
-import { visibleProducts, CATEGORY_NAMES } from '../lib/seo.js';
+import { visibleProducts, siteBase, CATEGORIES, LANDINGS } from '../lib/seo.js';
+import { MIN_INDEXABLE } from '../lib/catalog-pages.js';
+import { INFO_LINKS } from '../lib/info-pages.js';
 
-// GET /sitemap.xml — карта сайту для Google Search Console
+const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+// GET /sitemap.xml — карта сайту (зі сторінками товарів і їхніми фото)
 export async function onRequestGet({ request, env }) {
-  const origin = new URL(request.url).origin;
-  let products = [];
+  const url = new URL(request.url);
+  const base = siteBase(env, url);
+  let products;
   try {
     await ensureSchema(env);
     products = await visibleProducts(env);
-  } catch (e) {
+  } catch {
     return new Response('Sitemap тимчасово недоступний', { status: 503, headers: { 'retry-after': '600', 'content-type': 'text/plain; charset=utf-8' } });
   }
-  const day = (s) => (s ? s.slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const day = (s) => (s ? s.slice(0, 10) : '');
+  const latest = (list) => list.reduce((m, p) => (p.updated_at > m ? p.updated_at : m), '');
   const urls = [
-    { loc: `${origin}/`, priority: '1.0' },
-    ...Object.keys(CATEGORY_NAMES).filter((c) => products.some((p) => p.category === c))
-      .map((c) => ({ loc: `${origin}/?cat=${c}`, priority: '0.8' })),
-    ...products.map((p) => ({ loc: `${origin}/p/${encodeURIComponent(p.slug)}`, lastmod: day(p.updated_at), priority: '0.9' })),
+    { loc: `${base}/`, lastmod: day(latest(products)), priority: '1.0' },
+    ...CATEGORIES.filter((c) => products.some((p) => p.category === c.id)).map((c) => ({
+      loc: `${base}/${c.slug}`, lastmod: day(latest(products.filter((p) => p.category === c.id))), priority: '0.9',
+    })),
+    ...LANDINGS.filter((l) => products.filter(l.filter).length >= MIN_INDEXABLE).map((l) => ({
+      loc: `${base}/zariadni-stantsii/${l.slug}`, lastmod: day(latest(products.filter(l.filter))), priority: '0.7',
+    })),
+    ...products.map((p) => ({
+      loc: `${base}/p/${encodeURIComponent(p.slug)}`, lastmod: day(p.updated_at), priority: '0.8',
+      images: p.images.filter((u) => !/\.svg$/i.test(u)).map((u) => (/^https?:/.test(u) ? u : base + u)),
+    })),
+    ...INFO_LINKS.map(([path]) => ({ loc: base + path, priority: '0.3' })),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u.loc.replace(/&/g, '&amp;')}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${urls.map((u) => `  <url><loc>${xmlEsc(u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<priority>${u.priority}</priority>${(u.images || []).map((i) => `<image:image><image:loc>${xmlEsc(i)}</image:loc></image:image>`).join('')}</url>`).join('\n')}
 </urlset>`;
   return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600' } });
 }

@@ -206,6 +206,7 @@ function openEditor(p) {
   if (p) view.href = productUrl(p);
   dirty = false;
   updatePricePreview();
+  $$('.js-count').forEach(updateCount);
   openDialog(editor);
   editor.querySelector('.drawer__body').scrollTop = 0;
   if (!p) setTimeout(() => $('#e-name').focus(), 50);
@@ -250,10 +251,10 @@ $('.js-delete').addEventListener('click', async () => {
 });
 
 // ---------- Завантаження фото (стиснення в браузері) ----------
-async function compress(file) {
+async function compress(file, maxSide = 1600) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error(`Не вдалося прочитати «${file.name}»`);
-  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
@@ -261,7 +262,7 @@ async function compress(file) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  for (const [type, q] of [['image/webp', 0.84], ['image/jpeg', 0.84], ['image/jpeg', 0.7]]) {
+  for (const [type, q] of [['image/webp', 0.82], ['image/jpeg', 0.84], ['image/jpeg', 0.7]]) {
     const blob = await new Promise((r) => canvas.toBlob(r, type, q));
     if (blob && blob.type === type && blob.size < 1.7 * 1024 * 1024) return blob;
   }
@@ -281,8 +282,11 @@ async function uploadFiles(files) {
   for (const [i, f] of list.entries()) {
     label.textContent = `Завантаження ${i + 1} з ${list.length}…`;
     try {
-      const blob = await compress(f);
-      const { url } = await api('/api/admin/upload', { method: 'POST', raw: blob, type: blob.type });
+      const blob = await compress(f, 1600);
+      const { url, id } = await api('/api/admin/upload', { method: 'POST', raw: blob, type: blob.type });
+      // мініатюра 480 px для карток каталогу — сторінки вантажаться швидше
+      const thumb = await compress(f, 480);
+      await fetch('/api/admin/upload', { method: 'POST', headers: { 'x-requested-with': 'voltmarket', 'content-type': thumb.type, 'x-thumb-of': id }, body: thumb, credentials: 'same-origin' }).catch(() => {});
       images.push(url);
       dirty = true;
     } catch (e) { toast(e.message, 'error'); }
@@ -302,7 +306,7 @@ drop.addEventListener('dragleave', () => drop.classList.remove('is-drag'));
 drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-drag'); uploadFiles(e.dataTransfer.files); });
 
 // ---------- CSV ----------
-const CSV_COLS = ['slug', 'name', 'brand', 'category', 'price', 'old_price', 'in_stock', 'visible', 'capacity_wh', 'power_w', 'battery', 'weight_kg', 'short'];
+const CSV_COLS = ['slug', 'name', 'brand', 'category', 'price', 'old_price', 'in_stock', 'visible', 'capacity_wh', 'power_w', 'battery', 'weight_kg', 'short', 'sku', 'gtin'];
 $('.js-export').addEventListener('click', () => {
   const cell = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const rows = [CSV_COLS.join(';'), ...products.map((p) => CSV_COLS.map((c) => cell(typeof p[c] === 'boolean' ? Number(p[c]) : p[c])).join(';'))];
@@ -405,7 +409,7 @@ const KIND = { callback: ['Дзвінок', ''], consult: ['Підбір', ''], 
 const fmtTime = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 async function loadInbox() {
   try {
-    const { leads, chats } = await api('/api/admin/inbox');
+    const { leads, chats, reviews = [] } = await api('/api/admin/inbox');
     chats.sort((a, b) => (b.last_sender === 'visitor') - (a.last_sender === 'visitor'));
     $('.js-inbox-time').textContent = `оновлено о ${new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`;
     const dayLabel = (iso) => {
@@ -433,9 +437,39 @@ async function loadInbox() {
         <p>${c.last_sender === 'operator' ? '<span class="muted">Ви:</span> ' : ''}${esc(c.last_text || '')}</p>
         <p class="muted">Повідомлень: ${c.count}${c.last_sender === 'visitor' ? ' · <b style="color:var(--sale)">очікує відповіді</b>' : ''}</p>
       </article>`).join('') : '<p class="muted">Чатів поки немає.</p>';
+    $('.js-reviews').innerHTML = reviews.length ? reviews.map((r) => `
+      <article class="item${r.approved ? '' : ' item--attention'}" data-review="${r.id}">
+        <div class="item__head"><span class="pill${r.approved ? '' : ' pill--warn'}">${r.approved ? 'Опубліковано' : 'На модерації'}</span><b>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</b><span>${esc(r.author || 'Без імені')}</span><time>${fmtTime(r.created_at)}</time></div>
+        <p class="muted">${r.product_slug ? `<a href="/p/${encodeURIComponent(r.product_slug)}#reviews" target="_blank" rel="noopener">${esc(r.product_name)}</a>` : 'Товар видалено'}</p>
+        <p>${esc(r.text)}</p>
+        <div class="editor__actions" style="margin-top:8px">${r.approved ? '' : '<button class="btn btn-primary js-approve">Опублікувати</button>'}<button class="btn btn-ghost danger js-del-review">Видалити</button></div>
+      </article>`).join('') : '<p class="muted">Відгуків поки немає. Попросіть покупців залишити відгук після доставки — зірки зʼявляться в Google.</p>';
   } catch (e) { toast(e.message, 'error'); }
 }
 $('.js-refresh-inbox').addEventListener('click', loadInbox);
+$('.js-reviews').addEventListener('click', async (e) => {
+  const item = e.target.closest('[data-review]');
+  if (!item) return;
+  const id = item.dataset.review;
+  try {
+    if (e.target.closest('.js-approve')) { await api(`/api/admin/reviews/${id}`, { method: 'POST' }); toast('Відгук опубліковано'); }
+    else if (e.target.closest('.js-del-review')) {
+      if (!confirm('Видалити відгук?')) return;
+      await api(`/api/admin/reviews/${id}`, { method: 'DELETE' }); toast('Відгук видалено');
+    } else return;
+    loadInbox();
+  } catch (ex) { toast(ex.message, 'error'); }
+});
+
+// Лічильник символів для SEO-полів
+function updateCount(el) {
+  const note = el.parentElement.querySelector('.js-count-note');
+  const n = el.value.length;
+  const max = Number(el.dataset.max);
+  note.textContent = n ? `${n} / ${max}${n > max ? ' — Google обріже текст' : ''}` : '';
+  note.style.color = n > max ? 'var(--sale)' : '';
+}
+$$('.js-count').forEach((el) => el.addEventListener('input', () => updateCount(el)));
 
 // ---------- Налаштування ----------
 async function loadSettings() {
@@ -444,6 +478,7 @@ async function loadSettings() {
     const f = $('.js-settings');
     for (const k of Object.keys(s)) if (f.elements[k]) f.elements[k].value = s[k];
     $('.js-sitemap-url').textContent = `${location.origin}/sitemap.xml`;
+    $('.js-feed-url').textContent = `${location.origin}/merchant-feed.xml`;
     const t = me.telegram || {};
     const ready = t.token && t.chat;
     $('.js-tg-status').innerHTML = ready

@@ -1,10 +1,17 @@
-// SEO: серверний рендер вмісту для пошуковиків і прев'ю в месенджерах (Telegram, Viber, Facebook).
-// Сторінки віддаються як звичайний HTML з товарами, мета-тегами та розміткою schema.org,
-// а вже в браузері JS «оживляє» їх (кошик, чат, фільтри).
-import { escHtml, rowToProduct } from './core.js';
+// SEO-рендер сторінок на сервері (Cloudflare Pages Functions + HTMLRewriter).
+// Пошуковик отримує готовий HTML: товари, тексти, мета-теги й розмітку schema.org.
+// Браузер потім «оживляє» сторінку тим самим кодом розмітки (public/assets/js/shared.js).
+import { ensureSchema, rowToProduct } from './core.js';
 import { loadSettings } from '../functions/api/settings.js';
+import {
+  CATEGORIES, categoryById, categoryPath, productCard, specRows, money, discount, plural, esc, icon,
+  stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS,
+} from '../public/assets/js/shared.js';
+import { CATEGORY_CONTENT, LANDINGS, MIN_INDEXABLE } from './catalog-pages.js';
+import { INFO_PAGES } from './info-pages.js';
 
 export const SITE_NAME = 'ВольтМаркет';
+export { plural };
 
 // Ті самі заголовки безпеки, що й у public/_headers (на відповіді Functions _headers не діє)
 export const SECURITY_HEADERS = {
@@ -13,68 +20,166 @@ export const SECURITY_HEADERS = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'content-security-policy': "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
-export const htmlHeaders = (extra = {}) => ({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60', ...SECURITY_HEADERS, ...extra });
 
-// Правильне узгодження числівника: 1 товар, 2 товари, 5 товарів
-export function plural(n, [one, few, many]) {
-  const a = Math.abs(n) % 100, b = a % 10;
-  if (a > 10 && a < 20) return many;
-  if (b === 1) return one;
-  if (b >= 2 && b <= 4) return few;
-  return many;
+// ---------- Домен ----------
+// SITE_URL (змінна в Cloudflare) — основний домен, напр. https://voltmarket.com.ua.
+export const siteBase = (env, url) => (env.SITE_URL ? String(env.SITE_URL).replace(/\/+$/, '') : url.origin);
+// Попередні перегляди Cloudflare (<hash>.<project>.pages.dev) не повинні потрапляти в Google
+const isPreviewHost = (host) => /\.pages\.dev$/.test(host) && host.split('.').length > 3;
+export function canonicalHostRedirect(env, url) {
+  if (!env.SITE_URL) return null;
+  const target = new URL(env.SITE_URL);
+  if (url.host === target.host || !url.host.endsWith('.pages.dev') || isPreviewHost(url.host)) return null;
+  return Response.redirect(`${target.origin}${url.pathname}${url.search}`, 301);
 }
-export const CATEGORY_NAMES = {
-  stations: 'Зарядні станції', solar: 'Сонячні панелі', batteries: 'Додаткові батареї', accessories: 'Аксесуари',
-};
+export function htmlHeaders(url, { noindex = false, cache = 'public, max-age=60' } = {}) {
+  const h = { 'content-type': 'text/html; charset=utf-8', 'cache-control': cache, ...SECURITY_HEADERS };
+  if (noindex || isPreviewHost(url.host)) h['x-robots-tag'] = 'noindex';
+  return h;
+}
 
-const abs = (origin, u) => (!u ? '' : /^https?:\/\//.test(u) ? u : origin + u);
-const money = (n) => `${Number(n || 0).toLocaleString('uk-UA').replace(/[\u00a0\u202f]/g, ' ')}\u00a0₴`;
-// JSON всередині <script>: екрануємо «<», щоб не можна було закрити тег
+// ---------- Дані ----------
+const abs = (base, u) => (!u ? '' : /^https?:\/\//.test(u) ? u : base + u);
+export const clip = (s, n) => {
+  s = String(s || '').replace(/\s+/g, ' ').trim();
+  return s.length > n ? `${s.slice(0, n - 1).replace(/[\s,.;:—-]+\S*$/, '')}…` : s;
+};
 const ldJson = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
-const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
+const dataScript = (id, data) => `<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+const isRaster = (u) => Boolean(u) && !/\.svg$/i.test(u);
 
 export async function visibleProducts(env) {
-  const { results } = await env.DB.prepare('SELECT * FROM products WHERE visible = 1 ORDER BY in_stock DESC, sort ASC, id ASC').all();
-  return results.map(rowToProduct);
+  const { results } = await env.DB.prepare(`
+    SELECT p.*,
+      (SELECT ROUND(AVG(rating), 1) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating,
+      (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating_count
+    FROM products p WHERE p.visible = 1 ORDER BY p.in_stock DESC, p.sort ASC, p.id ASC`).all();
+  return results.map((r) => ({ ...rowToProduct(r), rating: r.rating || 0, rating_count: r.rating_count || 0 }));
 }
+// Легка версія товару для вбудовування в сторінку (без довгих описів)
+const light = ({ description, specs, visible, sort, sku, gtin, seo_title, seo_description, updated_at, ...p }) => p;
 
-// Спільні мета-теги для <head>
-export async function headTags(env, origin, { title, description, path, image, type = 'website', noindex = false }) {
-  const s = await loadSettings(env);
-  const url = origin + path;
-  // SVG не підтримують прев'ю соцмереж — тоді беремо загальний банер
-  const img = (image && !/\.svg$/i.test(image) && abs(origin, image)) || `${origin}/assets/img/og.jpg`;
+// ---------- Мета-теги ----------
+function headTags(base, s, { title, description, path, image, type = 'website', noindex = false, preload }) {
+  const url = base + path;
+  const img = (isRaster(image) && abs(base, image)) || `${base}/assets/img/og.jpg`;
   return [
-    `<link rel="canonical" href="${escHtml(url)}">`,
-    noindex ? '<meta name="robots" content="noindex">' : '',
+    `<link rel="canonical" href="${esc(url)}">`,
+    noindex ? '<meta name="robots" content="noindex, follow">' : '',
+    preload ? `<link rel="preload" as="image" href="${esc(preload)}" fetchpriority="high">` : '',
     `<meta property="og:site_name" content="${SITE_NAME}">`,
     `<meta property="og:type" content="${type}">`,
-    `<meta property="og:locale" content="uk_UA">`,
-    `<meta property="og:title" content="${escHtml(title)}">`,
-    `<meta property="og:description" content="${escHtml(description)}">`,
-    `<meta property="og:url" content="${escHtml(url)}">`,
-    `<meta property="og:image" content="${escHtml(img)}">`,
-    `<meta name="twitter:card" content="summary_large_image">`,
-    s.google_site_verification ? `<meta name="google-site-verification" content="${escHtml(s.google_site_verification)}">` : '',
+    '<meta property="og:locale" content="uk_UA">',
+    `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(description)}">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    `<meta property="og:image" content="${esc(img)}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+    s.google_site_verification ? `<meta name="google-site-verification" content="${esc(s.google_site_verification)}">` : '',
   ].filter(Boolean).join('\n  ');
 }
 
-// Статична картка товару (та сама розмітка, що й у JS — без «стрибка» після завантаження)
-export function cardHtml(p) {
-  const d = p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
-  const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(' · ');
-  const url = `/p/${encodeURIComponent(p.slug)}`;
-  return `<article class="card${p.in_stock ? '' : ' card--out'}">
-      <a class="card__media" href="${url}" tabindex="-1" aria-hidden="true"><span class="card__badges">${d ? `<span class="tag tag--sale">−${d}%</span>` : ''}${p.is_hit ? '<span class="tag tag--hit">Хіт</span>' : ''}</span><img src="${escHtml(p.images[0] || '/assets/img/demo/station-dark.svg')}" alt="${escHtml(p.name)}" loading="lazy" width="220" height="220"></a>
-      <a class="card__title" href="${url}">${escHtml(p.name)}</a>
-      <div class="card__specs">${escHtml(specs)}</div>
-      <div class="card__bottom"><div><span class="price-old">${d ? money(p.old_price) : ''}</span><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span></div></div>
-      <div class="stock${p.in_stock ? '' : ' stock--out'}">${p.in_stock ? 'Є в наявності' : 'Немає в наявності'}</div>
-    </article>`;
+// Контакти з адмінки підставляються прямо в HTML (не лише через JS)
+function withSettings(rw, s) {
+  return rw
+    .on('[data-setting]', {
+      element(e) {
+        const key = e.getAttribute('data-setting');
+        const v = s[key];
+        if (v === '') { e.setAttribute('hidden', ''); return; }
+        if (!v) return;
+        e.setInnerContent(v);
+        if (key === 'phone' && e.tagName === 'a') e.setAttribute('href', `tel:${v.replace(/[^\d+]/g, '')}`);
+        if (key === 'email' && e.tagName === 'a') e.setAttribute('href', `mailto:${v}`);
+      },
+    })
+    .on('[data-tg-link]', {
+      element(e) {
+        if (!s.telegram_username) return;
+        e.setAttribute('href', `https://t.me/${s.telegram_username}`);
+        e.removeAttribute('hidden');
+      },
+    });
 }
 
-export function productLd(origin, p) {
-  const url = `${origin}/p/${encodeURIComponent(p.slug)}`;
+const orgId = (base) => `${base}/#org`;
+function siteLd(base, s) {
+  const sameAs = [s.telegram_username && `https://t.me/${s.telegram_username}`, s.instagram, s.facebook].filter((u) => u && /^https:\/\//.test(u));
+  const realPhone = s.phone && !/0{6}/.test(s.phone) ? s.phone : '';
+  return ldJson({
+    '@context': 'https://schema.org',
+    '@type': 'OnlineStore',
+    '@id': orgId(base),
+    name: SITE_NAME,
+    alternateName: 'VoltMarket',
+    url: `${base}/`,
+    logo: `${base}/assets/img/logo-512.png`,
+    image: `${base}/assets/img/og.jpg`,
+    ...(s.legal_name ? { legalName: s.legal_name } : {}),
+    ...(realPhone ? { telephone: realPhone } : {}),
+    ...(s.email && !s.email.endsWith('example.com') ? { email: s.email } : {}),
+    ...(s.address ? { address: { '@type': 'PostalAddress', streetAddress: s.address, addressCountry: 'UA' } } : {}),
+    ...(realPhone ? { contactPoint: { '@type': 'ContactPoint', telephone: realPhone, contactType: 'customer service', availableLanguage: ['uk'], areaServed: 'UA' } } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    areaServed: 'UA',
+  }) + ldJson({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: `${base}/`,
+    publisher: { '@id': orgId(base) },
+    potentialAction: { '@type': 'SearchAction', target: `${base}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+  });
+}
+
+const breadcrumbLd = (base, items) => ldJson({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: base + path })),
+});
+const crumbsHtml = (items) => `<nav class="crumbs" aria-label="Навігація">${items.map(([name, path], i) => (i < items.length - 1 ? `<a href="${path}">${esc(name)}</a>${icon('chevron')}` : `<span aria-current="page">${esc(name)}</span>`)).join('')}</nav>`;
+
+function faqHtml(faq) {
+  if (!faq || !faq.length) return '';
+  return `<section class="panel seo-text faq"><h2>Часті питання</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`;
+}
+
+// ---------- Товар: schema.org ----------
+function productLd(base, p, s, reviews) {
+  const url = `${base}/p/${encodeURIComponent(p.slug)}`;
+  const images = p.images.filter(isRaster).map((u) => abs(base, u));
+  const d = discount(p);
+  const shippingValue = /^\d+$/.test(String(s.shipping_price ?? '')) ? Number(s.shipping_price) : null;
+  const offer = {
+    '@type': 'Offer',
+    url,
+    priceCurrency: 'UAH',
+    price: p.price,
+    availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/BackOrder',
+    itemCondition: 'https://schema.org/NewCondition',
+    seller: { '@id': orgId(base) },
+    ...(d ? { priceSpecification: { '@type': 'UnitPriceSpecification', priceType: 'https://schema.org/StrikethroughPrice', price: p.old_price, priceCurrency: 'UAH' } } : {}),
+    ...(shippingValue !== null ? {
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: { '@type': 'MonetaryAmount', value: shippingValue, currency: 'UAH' },
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'UA' },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+          transitTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' },
+        },
+      },
+    } : {}),
+    hasMerchantReturnPolicy: {
+      '@type': 'MerchantReturnPolicy',
+      applicableCountry: 'UA',
+      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+      merchantReturnDays: 14,
+      returnMethod: 'https://schema.org/ReturnByMail',
+      returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+    },
+  };
   const props = [
     p.capacity_wh && { '@type': 'PropertyValue', name: 'Ємність', value: p.capacity_wh, unitText: 'Вт·год' },
     p.power_w && { '@type': 'PropertyValue', name: 'Потужність', value: p.power_w, unitText: 'Вт' },
@@ -83,84 +188,260 @@ export function productLd(origin, p) {
   const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
+    '@id': `${url}#product`,
     name: p.name,
-    sku: String(p.id),
+    sku: p.sku || `VM-${p.id}`,
+    ...(p.gtin ? { gtin: p.gtin } : {}),
     url,
-    image: (p.images.length ? p.images : ['/assets/img/og.jpg']).map((u) => abs(origin, u)),
-    description: clip(p.short || p.description || p.name, 500),
+    image: images.length ? images : [`${base}/assets/img/og.jpg`],
+    description: clip(p.description || p.short || p.name, 1000),
+    category: categoryById(p.category)?.name,
     ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}),
     ...(p.weight_kg ? { weight: { '@type': 'QuantitativeValue', value: p.weight_kg, unitCode: 'KGM' } } : {}),
     ...(props.length ? { additionalProperty: props } : {}),
-    offers: {
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'UAH',
-      price: p.price,
-      availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-      seller: { '@type': 'Organization', name: SITE_NAME },
-    },
+    offers: offer,
+    ...(p.rating_count ? {
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating, reviewCount: p.rating_count, bestRating: 5, worstRating: 1 },
+      review: reviews.slice(0, 5).map((r) => ({
+        '@type': 'Review',
+        author: { '@type': 'Person', name: r.author || 'Покупець' },
+        datePublished: r.created_at.slice(0, 10),
+        reviewBody: r.text,
+        reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+      })),
+    } : {}),
   };
-  const crumbs = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Головна', item: `${origin}/` },
-      { '@type': 'ListItem', position: 2, name: CATEGORY_NAMES[p.category] || 'Каталог', item: `${origin}/?cat=${p.category}` },
-      { '@type': 'ListItem', position: 3, name: p.name, item: url },
-    ],
-  };
-  return ldJson(product) + ldJson(crumbs);
+  const cat = categoryById(p.category);
+  return ldJson(product) + breadcrumbLd(base, [['Головна', '/'], ...(cat ? [[cat.name, `/${cat.slug}`]] : []), [p.name, `/p/${encodeURIComponent(p.slug)}`]]);
 }
 
-export async function siteLd(env, origin) {
-  const s = await loadSettings(env);
-  return ldJson({
-    '@context': 'https://schema.org',
-    '@type': 'OnlineStore',
-    name: SITE_NAME,
-    url: `${origin}/`,
-    logo: `${origin}/assets/img/og.jpg`,
-    ...(s.phone && !/0{6}/.test(s.phone) ? { telephone: s.phone } : {}),
-    ...(s.email && !s.email.endsWith('example.com') ? { email: s.email } : {}),
-    areaServed: 'UA',
-  }) + ldJson({
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: SITE_NAME,
-    url: `${origin}/`,
-    potentialAction: { '@type': 'SearchAction', target: `${origin}/?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
-  });
+// Шаблони title/description для товару (можна перевизначити в адмінці)
+function typePrefix(p) {
+  const cat = categoryById(p.category);
+  if (!cat || !cat.singular) return '';
+  const first = cat.singular.toLowerCase().split(' ')[0].slice(0, 6); // «зарядн», «сонячн», «додатк»
+  return p.name.toLowerCase().startsWith(first) ? '' : `${cat.singular} `;
+}
+export function productTitle(p) {
+  if (p.seo_title) return p.seo_title;
+  const cap = p.capacity_wh && p.category === 'stations' && !p.name.includes(String(p.capacity_wh)) ? ` ${p.capacity_wh} Вт·год` : '';
+  const core = `${typePrefix(p)}${p.name}${cap} — ціна ${money(p.price)}`;
+  return core.length + SITE_NAME.length + 3 <= 65 ? `${core} | ${SITE_NAME}` : core;
+}
+export function productDescription(p) {
+  if (p.seo_description) return p.seo_description;
+  const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(', ');
+  const d = discount(p);
+  const tail = p.in_stock ? '✓ Офіційна гарантія ✓ Доставка 1–2 дні ✓ Оплата при отриманні' : 'Очікується — повідомимо про надходження.';
+  return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка −${d}%, ` : ''}ціна ${money(p.price)}. ${tail}`, 165);
 }
 
-// Текстова версія сторінки товару (видно пошуковику й поки вантажиться JS)
-export function productBodyHtml(p) {
-  const d = p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0;
-  const specs = [
-    p.capacity_wh && ['Ємність', `${p.capacity_wh} Вт·год`],
-    p.power_w && ['Потужність', `${p.power_w} Вт`],
-    p.battery && ['Тип батареї', p.battery],
-    p.weight_kg && ['Вага', `${String(p.weight_kg).replace('.', ',')} кг`],
-    ...p.specs,
-  ].filter(Boolean);
-  const cat = CATEGORY_NAMES[p.category];
+function reviewsHtml(p, reviews) {
+  const list = reviews.length ? reviews.map((r) => `
+      <article class="review"><div class="review__head">${stars(r.rating)}<b>${esc(r.author || 'Покупець')}</b><time datetime="${esc(r.created_at.slice(0, 10))}">${esc(r.created_at.slice(0, 10).split('-').reverse().join('.'))}</time></div><p>${esc(r.text)}</p></article>`).join('')
+    : '<p class="muted js-no-reviews">Відгуків ще немає — станьте першим.</p>';
+  return `<section class="panel reviews" id="reviews" aria-labelledby="reviews-title">
+      <h2 id="reviews-title">Відгуки${p.rating_count ? ` <span class="reviews__sum">${stars(p.rating)} ${String(p.rating).replace('.', ',')} · ${p.rating_count} ${plural(p.rating_count, ['відгук', 'відгуки', 'відгуків'])}</span>` : ''}</h2>
+      <div class="reviews__list">${list}</div>
+      <div class="js-review-form"></div>
+    </section>`;
+}
+
+export const DELIVERY_HTML = `
+      <ul class="info-list">
+        <li>${icon('truck')}<span>Доставка Новою поштою 1–2 дні, відправка в день замовлення · <a href="/dostavka-i-oplata">умови</a></span></li>
+        <li>${icon('card')}<span>Оплата при отриманні, карткою або за рахунком для ФОП/ТОВ</span></li>
+        <li>${icon('shield')}<span>Офіційна гарантія виробника · <a href="/harantiia-i-povernennia">повернення 14 днів</a></span></li>
+      </ul>`;
+
+function productBodyHtml(p, related, reviews) {
+  const d = discount(p);
+  const cat = categoryById(p.category);
+  const specs = specRows(p);
+  const img = p.images[0] || '/assets/img/demo/station-dark.svg';
   return `
-      <nav class="crumbs" aria-label="Навігація"><a href="/">Головна</a> › ${cat ? `<a href="/?cat=${p.category}#catalog">${cat}</a> › ` : ''}<span>${escHtml(p.name)}</span></nav>
+      ${crumbsHtml([['Головна', '/'], ...(cat ? [[cat.name, `/${cat.slug}`]] : []), [p.name, '']])}
       <div class="pdp">
-        <div class="panel gallery"><div class="gallery__main"><img src="${escHtml(p.images[0] || '/assets/img/demo/station-dark.svg')}" alt="${escHtml(p.name)}" width="600" height="600"></div></div>
+        <div class="panel gallery"><div class="gallery__main"><img class="js-main-img" src="${esc(img)}" alt="${esc(p.name)} — фото 1" width="600" height="600" fetchpriority="high"></div></div>
         <div class="panel pdp__aside">
-          <h1 class="pdp__title">${escHtml(p.name)}</h1>
-          ${p.short ? `<p class="pdp__short">${escHtml(p.short)}</p>` : ''}
+          <h1 class="pdp__title">${esc(p.name)}</h1>
+          <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a href="#reviews">${stars(p.rating)} ${p.rating_count}</a>` : ''}</div>
+          ${p.short ? `<p class="pdp__short">${esc(p.short)}</p>` : ''}
           <div class="buy-box">
-            <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності' : 'Немає в наявності'}</div>
-            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span></div></div>
+            <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
+            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
           </div>
+          ${DELIVERY_HTML}
         </div>
       </div>
       <div class="pdp__sections"><div style="display:grid;gap:20px">
-        ${p.description ? `<section class="panel"><h2>Опис</h2><div class="desc">${escHtml(p.description)}</div></section>` : ''}
-        ${specs.length ? `<section class="panel"><h2>Характеристики</h2><table class="specs"><tbody>${specs.map(([k, v]) => `<tr><th scope="row">${escHtml(k)}</th><td>${escHtml(v)}</td></tr>`).join('')}</tbody></table></section>` : ''}
-      </div></div>`;
+        ${p.description ? `<section class="panel"><h2>Опис ${esc(p.name)}</h2><div class="desc">${esc(p.description)}</div></section>` : ''}
+        ${specs.length ? `<section class="panel"><h2>Характеристики</h2><table class="specs"><tbody>${specs.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></section>` : ''}
+        ${reviewsHtml(p, reviews)}
+      </div></div>
+      ${related.length ? `<section class="section" aria-labelledby="rel-title"><div class="section__head"><h2 class="section__title" id="rel-title">Схожі товари</h2></div><div class="grid grid--4">${related.map(productCard).join('')}</div></section>` : ''}`;
 }
 
-export { clip, money as formatPrice };
+// ---------- Рендер сторінок ----------
+async function notFound(env, url) {
+  const nf = await env.ASSETS.fetch(new URL('/404', url));
+  return new Response(nf.body, { status: 404, headers: htmlHeaders(url, { noindex: true, cache: 'no-store' }) });
+}
+
+export async function renderProduct({ request, env, params }) {
+  const url = new URL(request.url);
+  const moved = canonicalHostRedirect(env, url);
+  if (moved) return moved;
+  if (url.pathname.endsWith('/')) return Response.redirect(`${url.origin}${url.pathname.replace(/\/+$/, '')}${url.search}`, 301);
+  await ensureSchema(env);
+  const base = siteBase(env, url);
+  const slug = String(params.slug);
+  const row = await env.DB.prepare(`SELECT p.*,
+      (SELECT ROUND(AVG(rating), 1) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating,
+      (SELECT COUNT(*) FROM reviews r WHERE r.product_id = p.id AND r.approved = 1) AS rating_count
+    FROM products p WHERE p.slug = ?`).bind(slug).first();
+  if (!row || !row.visible) {
+    if (row) return Response.redirect(`${url.origin}${categoryPath(row.category)}`, 301); // знятий з продажу → категорія
+    const r = await env.DB.prepare('SELECT p.slug FROM slug_redirects r JOIN products p ON p.id = r.product_id WHERE r.old_slug = ? AND p.visible = 1').bind(slug).first();
+    if (r) return Response.redirect(`${url.origin}/p/${encodeURIComponent(r.slug)}`, 301);
+    return notFound(env, url);
+  }
+  const p = { ...rowToProduct(row), rating: row.rating || 0, rating_count: row.rating_count || 0 };
+  const [s, { results: reviews }, all] = await Promise.all([
+    loadSettings(env),
+    env.DB.prepare('SELECT id, rating, author, text, created_at FROM reviews WHERE product_id = ? AND approved = 1 ORDER BY id DESC LIMIT 30').bind(p.id).all(),
+    visibleProducts(env),
+  ]);
+  const related = all.filter((x) => x.category === p.category && x.id !== p.id).slice(0, 4);
+  const title = productTitle(p);
+  const description = productDescription(p);
+  const path = `/p/${encodeURIComponent(p.slug)}`;
+  const head = headTags(base, s, { title, description, path, image: p.images[0], type: 'product', preload: p.images[0] || undefined });
+  const page = await env.ASSETS.fetch(new URL('/product', url));
+  const out = withSettings(new HTMLRewriter(), s)
+    .on('title', { element(e) { e.setInnerContent(title); } })
+    .on('meta[name="description"]', { element(e) { e.setAttribute('content', description); } })
+    .on('head', { element(e) { e.append(`${head}\n  ${productLd(base, p, s, reviews)}\n`, { html: true }); } })
+    .on('.js-product', { element(e) { e.setInnerContent(productBodyHtml(p, related, reviews), { html: true }); } })
+    .on('body', { element(e) { e.append(dataScript('product-data', { product: p, related: related.map(light), reviews }), { html: true }); } })
+    .transform(page);
+  return new Response(out.body, { headers: htmlHeaders(url) });
+}
+
+// Головна, категорія, посадкова сторінка
+export async function renderListing({ request, env }, { kind, cat, landing }) {
+  const url = new URL(request.url);
+  const moved = canonicalHostRedirect(env, url);
+  if (moved) return moved;
+  const page = await env.ASSETS.fetch(new URL('/', url));
+  let s;
+  let all;
+  try {
+    await ensureSchema(env);
+    [s, all] = await Promise.all([loadSettings(env), visibleProducts(env)]);
+  } catch (e) {
+    console.log('ssr listing failed', String(e));
+    return new Response(page.body, { headers: htmlHeaders(url, { cache: 'no-store' }) });
+  }
+  const base = siteBase(env, url);
+  const isSearch = kind === 'home' && url.searchParams.has('q');
+  const category = cat ? categoryById(cat) : null;
+  const content = cat ? CATEGORY_CONTENT[cat] : null;
+  const list = landing ? all.filter(landing.filter) : cat ? all.filter((p) => p.category === cat) : all;
+  const minPrice = list.length ? Math.min(...list.map((p) => p.price)) : 0;
+  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, all.filter((p) => p.category === c.id).length]));
+  const n = list.length;
+  const nWord = plural(n, ['модель', 'моделі', 'моделей']);
+  const brands = [...new Set(list.map((p) => p.brand).filter((b) => b && b !== 'Універсальний'))].slice(0, 4).join(', ');
+
+  let h1 = '';
+  let title;
+  let description;
+  let path;
+  let intro = '';
+  let bodyHtml = '';
+  let faq = [];
+  let crumbs = [];
+  if (landing) {
+    h1 = landing.h1;
+    path = `/zariadni-stantsii/${landing.slug}`;
+    title = `${landing.h1.replace(/^Зарядні станції/, 'Зарядна станція')} — купити${minPrice ? `, ціна від ${money(minPrice)}` : ''} | ${SITE_NAME}`;
+    description = clip(`${landing.h1}: ${n} ${nWord}${minPrice ? ` від ${money(minPrice)}` : ''}. ${landing.intro}`, 165);
+    intro = landing.intro;
+    bodyHtml = landing.body;
+    faq = landing.faq;
+    crumbs = [['Головна', '/'], ['Зарядні станції', '/zariadni-stantsii'], [landing.h1, path]];
+  } else if (category) {
+    h1 = content.h1;
+    path = `/${category.slug}`;
+    title = `${category.name} — купити в Україні${minPrice ? `, ціна від ${money(minPrice)}` : ''} | ${SITE_NAME}`;
+    description = clip(`${category.name}${brands ? ` ${brands}` : ''}: ${n} ${nWord}${minPrice ? ` від ${money(minPrice)}` : ''}. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні.`, 165);
+    intro = content.intro;
+    bodyHtml = content.body;
+    faq = content.faq;
+    crumbs = [['Головна', '/'], [category.name, path]];
+  } else {
+    path = '/';
+    title = `Зарядні станції EcoFlow, BLUETTI, Anker — купити в Україні | ${SITE_NAME}`;
+    description = 'Портативні зарядні станції та сонячні панелі для дому під час відключень світла. Підбір під ваші прилади, офіційна гарантія, доставка 1–2 дні, оплата при отриманні.';
+  }
+  if (isSearch) title = `Пошук — ${SITE_NAME}`;
+  const noindex = isSearch || Boolean(landing && n < MIN_INDEXABLE);
+  const head = headTags(base, s, { title, description, path, noindex });
+  const ld = kind === 'home' ? siteLd(base, s) : breadcrumbLd(base, crumbs);
+
+  // Чіпи-посилання: категорії, а на станціях — ще й підбірки
+  const chipLinks = (cat === 'stations' || landing)
+    ? [['/zariadni-stantsii', 'Усі станції', !landing], ...LANDINGS.filter((l) => all.some(l.filter)).map((l) => [`/zariadni-stantsii/${l.slug}`, l.short, landing?.slug === l.slug])]
+    : [['/', 'Усі товари', !cat], ...CATEGORIES.filter((c) => counts[c.id]).map((c) => [`/${c.slug}`, c.name, cat === c.id])];
+  const chipsHtml = chipLinks.map(([href, name, on]) => `<a class="chip" href="${href}"${on ? ' aria-current="page"' : ''}>${esc(name)}</a>`).join('');
+  const hits = all.filter((p) => p.is_hit && p.in_stock).slice(0, 4);
+
+  let rw = withSettings(new HTMLRewriter(), s)
+    .on('title', { element(e) { e.setInnerContent(title); } })
+    .on('meta[name="description"]', { element(e) { e.setAttribute('content', description); } })
+    .on('head', { element(e) { e.append(`${head}\n  ${ld}\n`, { html: true }); } })
+    .on('.js-cats', { element(e) { e.setInnerContent(categoryLinksHtml(landing ? 'stations' : cat, counts), { html: true }); } })
+    .on('.js-chips', { element(e) { e.setInnerContent(chipsHtml, { html: true }); } })
+    .on('.js-grid', { element(e) { e.setInnerContent(list.length ? list.map(productCard).join('') : '<div class="empty" style="grid-column:1/-1">Зараз тут немає товарів. Напишіть у чат — підберемо альтернативу.</div>', { html: true }); } })
+    .on('.js-hits', { element(e) { e.setInnerContent(hits.map(productCard).join(''), { html: true }); } })
+    .on('body', { element(e) { e.append(dataScript('page-data', { kind, cat: cat || '', landing: landing?.slug || '', products: (kind === 'home' ? all : list).map(light) }), { html: true }); } });
+  if (kind !== 'home' || isSearch) {
+    rw = rw.on('.js-home', { element(e) { e.remove(); } });
+  }
+  if (kind !== 'home') {
+    rw = rw
+      .on('#catalog-title', { element(e) { e.tagName = 'h1'; e.setInnerContent(h1); } })
+      .on('#catalog', {
+        element(e) {
+          e.prepend(crumbsHtml(crumbs), { html: true });
+          e.after(`${bodyHtml ? `<section class="panel seo-text">${bodyHtml}</section>` : ''}${faqHtml(faq)}`, { html: true });
+        },
+      })
+      .on('#catalog .section__head', { element(e) { if (intro) e.after(`<p class="seo-intro">${esc(intro)}</p>`, { html: true }); } });
+  }
+  return new Response(rw.transform(page).body, { headers: htmlHeaders(url, { noindex }) });
+}
+
+export async function renderInfo({ request, env }, key) {
+  const url = new URL(request.url);
+  const moved = canonicalHostRedirect(env, url);
+  if (moved) return moved;
+  let s;
+  try { await ensureSchema(env); s = await loadSettings(env); } catch { s = {}; }
+  const pageDef = INFO_PAGES[key](s);
+  const base = siteBase(env, url);
+  const path = `/${key}`;
+  const fullTitle = `${pageDef.title} | ${SITE_NAME}`;
+  const head = headTags(base, s, { title: fullTitle, description: pageDef.description, path });
+  const shell = await env.ASSETS.fetch(new URL('/page', url));
+  const out = withSettings(new HTMLRewriter(), s)
+    .on('title', { element(e) { e.setInnerContent(fullTitle); } })
+    .on('meta[name="description"]', { element(e) { e.setAttribute('content', pageDef.description); } })
+    .on('head', { element(e) { e.append(`${head}\n  ${breadcrumbLd(base, [['Головна', '/'], [pageDef.h1, path]])}\n`, { html: true }); } })
+    .on('.js-page', { element(e) { e.setInnerContent(`${crumbsHtml([['Головна', '/'], [pageDef.h1, path]])}<article class="panel seo-text info-page"><h1>${esc(pageDef.h1)}</h1>${pageDef.html}</article>`, { html: true }); } })
+    .transform(shell);
+  return new Response(out.body, { headers: htmlHeaders(url) });
+}
+
+export { POPULAR_LINKS, keySpecLine, CATEGORIES, LANDINGS };

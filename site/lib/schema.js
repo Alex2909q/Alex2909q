@@ -68,6 +68,17 @@ export const SCHEMA = [
     ts INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_hits ON hits(key, ts)`,
+  `CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL,
+    author TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL DEFAULT '',
+    approved INTEGER NOT NULL DEFAULT 0,
+    ip TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id, approved)`,
   `CREATE TABLE IF NOT EXISTS slug_redirects (
     old_slug TEXT PRIMARY KEY,
     product_id INTEGER NOT NULL
@@ -77,3 +88,11 @@ export const SCHEMA = [
     value TEXT NOT NULL
   )`,
 ];
+
+// Колонки, додані пізніше: створюються в існуючій БД автоматично (ALTER TABLE)
+export const PRODUCT_COLUMNS_V2 = {
+  sku: "TEXT NOT NULL DEFAULT ''",
+  gtin: "TEXT NOT NULL DEFAULT ''",
+  seo_title: "TEXT NOT NULL DEFAULT ''",
+  seo_description: "TEXT NOT NULL DEFAULT ''",
+};

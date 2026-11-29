@@ -1,4 +1,4 @@
-import { SCHEMA } from './schema.js';
+import { SCHEMA, PRODUCT_COLUMNS_V2 } from './schema.js';
 import { DEMO_PRODUCTS } from './seed.js';
 
 export const CATEGORIES = ['stations', 'solar', 'batteries', 'accessories'];
@@ -48,6 +48,11 @@ export async function ensureSchema(env) {
   if (schemaReady) return;
   if (!env.DB) throw new HttpError('База даних не підключена (binding DB)', 500);
   await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  const { results: cols } = await env.DB.prepare('PRAGMA table_info(products)').all();
+  const have = new Set(cols.map((c) => c.name));
+  for (const [name, def] of Object.entries(PRODUCT_COLUMNS_V2)) {
+    if (!have.has(name)) await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${name} ${def}`).run();
+  }
   const seeded = await env.DB.prepare(`SELECT value FROM meta WHERE key='seeded'`).first();
   if (!seeded) {
     const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM products').first();
@@ -89,6 +94,7 @@ export function rowToProduct(r) {
     battery: r.battery, weight_kg: r.weight_kg, short: r.short, description: r.description,
     specs: safeParse(r.specs, []), images: safeParse(r.images, []),
     in_stock: !!r.in_stock, is_hit: !!r.is_hit, visible: !!r.visible, sort: r.sort,
+    sku: r.sku || '', gtin: r.gtin || '', seo_title: r.seo_title || '', seo_description: r.seo_description || '',
     updated_at: r.updated_at,
   };
 }
@@ -182,16 +188,23 @@ export function cleanProduct(input, { partial = false } = {}) {
   if (!partial || has('is_hit')) out.is_hit = bool(input.is_hit, false, 'Хіт') ? 1 : 0;
   if (!partial || has('visible')) out.visible = bool(input.visible, true, 'На сайті') ? 1 : 0;
   if (!partial || has('sort')) out.sort = intOrNull(input.sort, 'Порядок') ?? 100;
+  if (!partial || has('sku')) out.sku = str(input.sku, 60);
+  if (!partial || has('gtin')) {
+    out.gtin = str(input.gtin, 20).replace(/\s/g, '');
+    if (out.gtin && !/^\d{8,14}$/.test(out.gtin)) throw new HttpError('Штрихкод (GTIN/EAN) — 8–14 цифр');
+  }
+  if (!partial || has('seo_title')) out.seo_title = str(input.seo_title, 120);
+  if (!partial || has('seo_description')) out.seo_description = str(input.seo_description, 300);
   return out;
 }
 
 export function insertProductStmt(env, p) {
   const c = typeof p.specs === 'string' ? p : { ...p, specs: JSON.stringify(p.specs || []), images: JSON.stringify(p.images || []) };
-  return env.DB.prepare(`INSERT INTO products (slug,name,brand,category,price,old_price,capacity_wh,power_w,battery,weight_kg,short,description,specs,images,in_stock,is_hit,visible,sort)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+  return env.DB.prepare(`INSERT INTO products (slug,name,brand,category,price,old_price,capacity_wh,power_w,battery,weight_kg,short,description,specs,images,in_stock,is_hit,visible,sort,sku,gtin,seo_title,seo_description)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
     c.slug, c.name, c.brand ?? '', c.category ?? 'stations', c.price ?? 0, c.old_price ?? null, c.capacity_wh ?? null,
     c.power_w ?? null, c.battery ?? '', c.weight_kg ?? null, c.short ?? '', c.description ?? '', c.specs, c.images,
-    c.in_stock ?? 1, c.is_hit ?? 0, c.visible ?? 1, c.sort ?? 100);
+    c.in_stock ?? 1, c.is_hit ?? 0, c.visible ?? 1, c.sort ?? 100, c.sku ?? '', c.gtin ?? '', c.seo_title ?? '', c.seo_description ?? '');
 }
 
 // Видалити з D1 фото, на які більше не посилається жоден товар
@@ -200,7 +213,7 @@ export async function deleteOrphanImages(env, urls) {
     const m = /^\/img\/([a-f0-9]{24})\.\w+$/.exec(u);
     if (!m) continue;
     const used = await env.DB.prepare('SELECT id FROM products WHERE images LIKE ? LIMIT 1').bind(`%/img/${m[1]}.%`).first();
-    if (!used) await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(m[1]).run();
+    if (!used) await env.DB.prepare('DELETE FROM images WHERE id IN (?, ?)').bind(m[1], `${m[1]}_t`).run();
   }
 }
 

@@ -10,7 +10,10 @@ export const onRequestPost = handler(async ({ request, env }) => {
   const buf = await request.arrayBuffer();
   if (!buf.byteLength) return bad('Порожній файл');
   if (buf.byteLength > MAX) return bad('Файл завеликий (макс. 1,8 МБ після стиснення)', 413);
-  const id = randomHex(12);
-  await env.DB.prepare('INSERT INTO images(id, mime, data) VALUES (?,?,?)').bind(id, mime, buf).run();
-  return json({ ok: true, url: `/img/${id}.${TYPES[mime]}` }, 201);
+  // Мініатюра (480 px) зберігається з тим самим id + «_t»
+  const thumbOf = request.headers.get('x-thumb-of') || '';
+  if (thumbOf && !/^[a-f0-9]{24}$/.test(thumbOf)) return bad('Некоректний id фото');
+  const id = thumbOf ? `${thumbOf}_t` : randomHex(12);
+  await env.DB.prepare('INSERT OR REPLACE INTO images(id, mime, data) VALUES (?,?,?)').bind(id, mime, buf).run();
+  return json({ ok: true, id, url: `/img/${id}.${TYPES[mime]}` }, 201);
 }, { admin: true });

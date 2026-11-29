@@ -451,3 +451,53 @@ dialog.is-closing::backdrop { opacity: 0; transition: opacity 180ms ease; }
   .modal.is-closing .modal__box, .drawer.is-closing .drawer__box { transform: none !important; opacity: 0; transition: opacity 150ms ease !important; }
   .buy-bar { transition: none !important; }
 }
+
+/* ---------- SEO-блоки: тексти категорій, FAQ, відгуки, інфосторінки ---------- */
+a.chip { display: inline-flex; align-items: center; text-decoration: none; }
+.chip[aria-current="page"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.seo-intro { margin: -4px 0 16px; color: var(--ink-2); max-width: 900px; }
+.seo-text { margin-top: 20px; color: var(--ink-2); line-height: 1.6; }
+.seo-text h2 { font-size: 20px; color: var(--ink); margin: 0 0 10px; }
+.seo-text h3 { font-size: 17px; color: var(--ink); margin: 18px 0 6px; }
+.seo-text p { margin: 0 0 10px; }
+.seo-text ul { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.seo-text a { color: var(--brand-text); text-decoration: underline; text-underline-offset: 2px; }
+.faq details { border-top: 1px solid var(--line); padding: 12px 0; }
+.faq details:first-of-type { border-top: 0; }
+.faq summary { cursor: pointer; font-weight: 600; color: var(--ink); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 20px; line-height: 1; color: var(--brand); transition: transform 200ms var(--ease-out); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { margin: 8px 0 0; }
+.info-page { max-width: 860px; }
+.info-page h1 { font-size: 28px; margin-bottom: 16px; color: var(--ink); }
+.menu-h { margin: 14px 12px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.info-list a { color: var(--brand-text); text-decoration: underline; text-underline-offset: 2px; }
+
+.stars { display: inline-flex; gap: 1px; color: #d6d6d6; font-size: 15px; line-height: 1; vertical-align: -1px; }
+.stars i { font-style: normal; }
+.stars .on { color: #f5a623; }
+.stars .half { background: linear-gradient(90deg, #f5a623 50%, #d6d6d6 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card__rating { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.pdp__meta a { color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+.reviews h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.reviews__sum { font-size: 14px; font-weight: 500; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.reviews__list { display: grid; gap: 14px; margin-bottom: 16px; }
+.review { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.review:last-child { border-bottom: 0; }
+.review__head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.review__head time { margin-left: auto; font-size: 12px; color: var(--muted); }
+.review p { margin: 6px 0 0; color: var(--ink-2); white-space: pre-line; }
+.review-form summary { list-style: none; display: inline-flex; }
+.review-form summary::-webkit-details-marker { display: none; }
+.review-form[open] summary { display: none; }
+.review-form form { display: grid; gap: 12px; max-width: 560px; }
+.review-thanks { color: var(--brand-text); font-weight: 600; }
+.rate { border: 0; padding: 0; margin: 0; display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 2px; }
+.rate input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rate label { font-size: 32px; line-height: 1; color: #d6d6d6; cursor: pointer; padding: 2px; transition: color 120ms ease; }
+.rate input:checked ~ label, .rate label:hover, .rate label:hover ~ label { color: #f5a623; }
+.rate input:focus-visible + label { outline: 3px solid rgba(0, 160, 70, .45); border-radius: 4px; }
+
+.footer__grid { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+@media (max-width: 900px) { .footer__grid { grid-template-columns: 1fr 1fr; } .footer__grid > div:first-child { grid-column: 1 / -1; } }

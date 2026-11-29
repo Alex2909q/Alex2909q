@@ -1,4 +1,5 @@
-import { initPage, openDialog, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, loadProducts, productCard, bindCartButtons } from './common.js';
+import { initPage, openDialog, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, productCard, bindCartButtons, embedded, thumbUrl, categoryPath, formatPhoneInput } from './common.js';
+import { specRows, stars, plural } from './shared.js';
 
 initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -12,29 +13,35 @@ const DEVICES = [
   ['Телевізор', 100], ['LED-лампа', 10], ['Мікрохвильовка', 1100], ['Чайник', 2000],
 ];
 
+// Справжній 404 віддає сервер; сюди потрапляємо лише якщо API підтвердив, що товару немає
 function notFound() {
-  document.title = 'Товар не знайдено — ВольтМаркет';
-  document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="noindex">');
-  root.innerHTML = `<div class="empty"><h1 style="font-size:22px;color:var(--ink)">Товар не знайдено</h1><p>Можливо, його вже немає в продажу або посилання застаріло.</p><a class="btn btn-primary" href="/#catalog">До каталогу</a></div>`;
+  root.innerHTML = `<div class="empty"><h1 style="font-size:22px;color:var(--ink)">Товар не знайдено</h1><p>Можливо, його вже немає в продажу або посилання застаріло.</p><a class="btn btn-primary" href="/zariadni-stantsii">До каталогу</a></div>`;
 }
 
-function specRows(p) {
-  const base = [
-    p.capacity_wh && ['Ємність', `${p.capacity_wh.toLocaleString('uk-UA')} Вт·год`],
-    p.power_w && ['Потужність', `${p.power_w.toLocaleString('uk-UA')} Вт`],
-    p.battery && ['Тип батареї', p.battery],
-    p.weight_kg && ['Вага', `${String(p.weight_kg).replace('.', ',')} кг`],
-  ].filter(Boolean);
-  const custom = p.specs || [];
-  const names = custom.map(([k]) => k.toLowerCase());
-  // не дублюємо: «Потужність» не показуємо, якщо є «Вихідна потужність» тощо
-  return [...base.filter(([k]) => !names.some((n) => n.includes(k.toLowerCase()))), ...custom];
+function reviewList(reviews) {
+  return reviews.length ? reviews.map((r) => `
+      <article class="review"><div class="review__head">${stars(r.rating)}<b>${esc(r.author || 'Покупець')}</b><time datetime="${esc(r.created_at.slice(0, 10))}">${esc(r.created_at.slice(0, 10).split('-').reverse().join('.'))}</time></div><p>${esc(r.text)}</p></article>`).join('')
+    : '<p class="muted js-no-reviews">Відгуків ще немає — станьте першим.</p>';
 }
 
-function render(p) {
-  document.title = `${p.name} — купити за ${money(p.price).replace(' ', ' ')} | ВольтМаркет`;
-  const meta = document.querySelector('meta[name=description]');
-  if (meta) meta.content = `${p.name}: ${p.short}`.slice(0, 160);
+const REVIEW_FORM = `
+  <details class="review-form">
+    <summary class="btn btn-outline">Написати відгук</summary>
+    <form class="js-review" novalidate>
+      <fieldset class="rate" aria-label="Оцінка">
+        ${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="rate-${n}" value="${n}"${n === 5 ? ' checked' : ''}><label for="rate-${n}" title="${n} з 5">★</label>`).join('')}
+      </fieldset>
+      <div class="field"><label for="rv-name">Ваше імʼя</label><input class="input" id="rv-name" name="author" maxlength="60" autocomplete="name"></div>
+      <div class="field"><label for="rv-text">Відгук *</label><textarea class="textarea" id="rv-text" name="text" maxlength="2000" required placeholder="Що живите від станції, як довго тримає, що сподобалось"></textarea></div>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="form-error" role="alert"></div>
+      <button class="btn btn-primary" type="submit">Надіслати відгук</button>
+      <p class="form-note">Відгук зʼявиться після перевірки модератором.</p>
+    </form>
+  </details>`;
+
+function render(p, related = [], reviews = []) {
+  // title і description сторінки вже правильно виставив сервер — не чіпаємо
   const d = discount(p);
   const cat = CATEGORIES.find((c) => c.id === p.category);
   const images = p.images?.length ? p.images : [fallbackImg];
@@ -48,17 +55,17 @@ function render(p) {
   root.innerHTML = `
     <nav class="crumbs" aria-label="Навігація">
       <a href="/">Головна</a>${icon('chevron')}
-      ${cat ? `<a href="/?cat=${cat.id}#catalog">${cat.name}</a>${icon('chevron')}` : ''}
+      ${cat ? `<a href="${categoryPath(cat.id)}">${cat.name}</a>${icon('chevron')}` : ''}
       <span aria-current="page">${esc(p.name)}</span>
     </nav>
     <div class="pdp">
       <div class="panel gallery">
-        <div class="gallery__main"><img class="js-main-img" src="${esc(images[0])}" alt="${esc(p.name)}" width="600" height="600"></div>
-        ${images.length > 1 ? `<div class="gallery__thumbs">${images.map((src, i) => `<button aria-label="Фото ${i + 1}" aria-current="${i === 0}" data-src="${esc(src)}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+        <div class="gallery__main"><img class="js-main-img" src="${esc(images[0])}" alt="${esc(p.name)} — фото 1" width="600" height="600" fetchpriority="high"></div>
+        ${images.length > 1 ? `<div class="gallery__thumbs">${images.map((src, i) => `<button aria-label="Фото ${i + 1}" aria-current="${i === 0}" data-src="${esc(src)}" data-alt="${esc(p.name)} — фото ${i + 1}"><img src="${esc(thumbUrl(src))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       </div>
       <div class="panel pdp__aside">
         <h1 class="pdp__title">${esc(p.name)}</h1>
-        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${p.id}</span></div>
+        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${esc(p.sku || `VM-${p.id}`)}</span>${p.rating_count ? `<a href="#reviews">${stars(p.rating)} ${p.rating_count}</a>` : ''}</div>
         ${p.short ? `<p class="pdp__short">${esc(p.short)}</p>` : ''}
         <div class="buy-box">
           <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
@@ -78,16 +85,21 @@ function render(p) {
         </div>
         ${keySpecs.length ? `<div class="key-specs">${keySpecs.map(([k, v]) => `<div class="key-spec"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}
         <ul class="info-list">
-          <li>${icon('truck')}Доставка Новою поштою 1–2 дні, відправка в день замовлення</li>
-          <li>${icon('card')}Оплата при отриманні, карткою або за рахунком для ФОП/ТОВ</li>
-          <li>${icon('shield')}Офіційна гарантія виробника</li>
+          <li>${icon('truck')}<span>Доставка Новою поштою 1–2 дні, відправка в день замовлення · <a href="/dostavka-i-oplata">умови</a></span></li>
+          <li>${icon('card')}<span>Оплата при отриманні, карткою або за рахунком для ФОП/ТОВ</span></li>
+          <li>${icon('shield')}<span>Офіційна гарантія виробника · <a href="/harantiia-i-povernennia">повернення 14 днів</a></span></li>
         </ul>
       </div>
     </div>
     <div class="pdp__sections">
       <div style="display:grid;gap:20px">
-        ${p.description ? `<section class="panel"><h2>Опис</h2><div class="desc">${esc(p.description)}</div></section>` : ''}
+        ${p.description ? `<section class="panel"><h2>Опис ${esc(p.name)}</h2><div class="desc">${esc(p.description)}</div></section>` : ''}
         ${specRows(p).length ? `<section class="panel"><h2>Характеристики</h2><table class="specs"><tbody>${specRows(p).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></section>` : ''}
+        <section class="panel reviews" id="reviews" aria-labelledby="reviews-title">
+          <h2 id="reviews-title">Відгуки${p.rating_count ? ` <span class="reviews__sum">${stars(p.rating)} ${String(p.rating).replace('.', ',')} · ${p.rating_count} ${plural(p.rating_count, ['відгук', 'відгуки', 'відгуків'])}</span>` : ''}</h2>
+          <div class="reviews__list">${reviewList(reviews)}</div>
+          ${REVIEW_FORM}
+        </section>
       </div>
       <div style="display:grid;gap:20px">
         ${p.capacity_wh && p.category !== 'solar' ? `
@@ -107,10 +119,10 @@ function render(p) {
         </section>
       </div>
     </div>
-    <section class="section js-related" hidden aria-labelledby="rel-title">
+    ${related.length ? `<section class="section js-related" aria-labelledby="rel-title">
       <div class="section__head"><h2 class="section__title" id="rel-title">Схожі товари</h2></div>
-      <div class="grid grid--4 js-related-grid"></div>
-    </section>
+      <div class="grid grid--4 js-related-grid">${related.map(productCard).join('')}</div>
+    </section>` : ''}
     ${p.in_stock ? `
     <div class="buy-bar" role="region" aria-label="Швидка покупка">
       <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span></div>
@@ -131,6 +143,7 @@ function render(p) {
   // Галерея
   $$('.gallery__thumbs button', root).forEach((b) => b.addEventListener('click', () => {
     $('.js-main-img', root).src = b.dataset.src;
+    $('.js-main-img', root).alt = b.dataset.alt;
     $$('.gallery__thumbs button', root).forEach((x) => x.setAttribute('aria-current', String(x === b)));
   }));
 
@@ -189,15 +202,30 @@ function render(p) {
   }
 
   // Схожі товари
-  loadProducts().then((all) => {
-    const rel = all.filter((x) => x.category === p.category && x.id !== p.id).slice(0, 4);
-    if (!rel.length) return;
-    $('.js-related-grid', root).innerHTML = rel.map(productCard).join('');
-    $('.js-related', root).hidden = false;
-    bindCartButtons($('.js-related-grid', root), (id) => all.find((x) => x.id === id));
-    cart.render();
-  }).catch(() => {});
+  if (related.length) bindCartButtons($('.js-related-grid', root), (id) => related.find((x) => x.id === id));
+  cart.render();
+
+  // Форма відгуку
+  const rf = $('.js-review', root);
+  rf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('.form-error', rf);
+    const fd = new FormData(rf);
+    if (String(fd.get('text') || '').trim().length < 10) { err.textContent = 'Напишіть хоча б кілька слів (від 10 символів)'; rf.elements.text.focus(); return; }
+    const btn = rf.querySelector('[type=submit]');
+    btn.disabled = true; err.textContent = '';
+    try {
+      await api('/api/reviews', { method: 'POST', body: { product_id: p.id, rating: Number(fd.get('rating')), author: fd.get('author'), text: fd.get('text'), website: fd.get('website') } });
+      rf.closest('details').outerHTML = '<p class="review-thanks">Дякуємо! Відгук зʼявиться на сайті після перевірки.</p>';
+    } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
+  });
 }
 
-if (!slug) notFound();
-else api(`/api/products/${encodeURIComponent(slug)}`).then((d) => render(d.product)).catch(() => notFound());
+const data = embedded('product-data');
+if (data) render(data.product, data.related, data.reviews);
+else if (!slug) notFound();
+else {
+  api(`/api/products/${encodeURIComponent(slug)}`)
+    .then((d) => render(d.product, [], d.product.reviews || []))
+    .catch((e) => { if (e.status === 404) notFound(); else toast(e.message, 'error'); });
+}

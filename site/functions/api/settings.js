@@ -7,6 +7,12 @@ export const DEFAULT_SETTINGS = {
   city: 'Київ',
   telegram_username: '',
   google_site_verification: '',
+  legal_name: '',
+  edrpou: '',
+  address: '',
+  shipping_price: '',
+  instagram: '',
+  facebook: '',
 };
 
 export async function loadSettings(env) {

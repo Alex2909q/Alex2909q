@@ -1,21 +1,10 @@
 // Спільна логіка вітрини: API, кошик, форми заявок, чат з Telegram, тости.
-export const CATEGORIES = [
-  { id: 'stations', name: 'Зарядні станції', icon: 'station' },
-  { id: 'solar', name: 'Сонячні панелі', icon: 'solar' },
-  { id: 'batteries', name: 'Додаткові батареї', icon: 'battery' },
-  { id: 'accessories', name: 'Аксесуари', icon: 'plug' },
-];
-export const ICONS = '/assets/img/icons.svg';
-export const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="${ICONS}#${name}"/></svg>`;
+import { CATEGORIES, ICONS, icon, esc, money, productUrl, discount, fallbackImg, productCard, thumbUrl, categoryPath, POPULAR_LINKS } from './shared.js';
+
+export { CATEGORIES, ICONS, icon, esc, money, productUrl, discount, fallbackImg, productCard, thumbUrl, categoryPath };
 
 export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const money = (n) => `${Number(n || 0).toLocaleString('uk-UA')} ₴`;
-export const productUrl = (p) => `/p/${encodeURIComponent(p.slug)}`;
-export const discount = (p) => (p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0);
-export const fallbackImg = '/assets/img/demo/station-dark.svg';
-
 const storage = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* приватний режим */ } },
@@ -28,7 +17,11 @@ export async function api(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Не вдалося зʼєднатися із сервером. Спробуйте ще раз.');
+  if (!res.ok) {
+    const err = new Error(data.error || 'Не вдалося зʼєднатися із сервером. Спробуйте ще раз.');
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
@@ -45,7 +38,15 @@ export function toast(text, type = 'ok') {
 
 // ---------- Products cache ----------
 let productsPromise;
+// Дані, які сервер вбудував у сторінку (<script type="application/json">) — без зайвого запиту до API
+export function embedded(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  try { return JSON.parse(el.textContent); } catch { return null; }
+}
 export function loadProducts() {
+  const page = embedded('page-data');
+  if (page && page.kind === 'home' && !productsPromise) productsPromise = Promise.resolve(page.products);
   productsPromise ||= api('/api/products').then((d) => d.products).catch((e) => { productsPromise = null; throw e; });
   return productsPromise;
 }
@@ -229,7 +230,9 @@ function injectDialogs() {
     <div class="drawer__box">
       <div class="drawer__head"><h2 id="menu-title">Каталог</h2><button class="icon-btn" data-close aria-label="Закрити">${icon('close')}</button></div>
       <div class="drawer__body">
-        <ul class="cat-list">${CATEGORIES.map((c) => `<li><a class="cat-link" href="/?cat=${c.id}#catalog">${icon(c.icon)}${c.name}</a></li>`).join('')}</ul>
+        <ul class="cat-list">${CATEGORIES.map((c) => `<li><a class="cat-link" href="${categoryPath(c.id)}">${icon(c.icon)}${c.name}</a></li>`).join('')}</ul>
+        <p class="menu-h">Популярне</p>
+        <ul class="cat-list">${POPULAR_LINKS.map(([href, name]) => `<li><a class="cat-link" href="${href}">${icon('chevron')}${name}</a></li>`).join('')}</ul>
         <div class="sidebar__info">Консультація та замовлення<strong><a data-setting="phone" href="tel:">+380 00 000 00 00</a></strong><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
       </div>
     </div>
@@ -253,7 +256,7 @@ function injectDialogs() {
 export function openQuickBuy(p) {
   const dlg = $('#quick-dialog');
   dlg.dataset.productId = p.id;
-  $('.js-quick-product', dlg).innerHTML = `<img src="${esc(p.images?.[0] || fallbackImg)}" alt=""><div><b>${esc(p.name)}</b>${money(p.price)}</div>`;
+  $('.js-quick-product', dlg).innerHTML = `<img src="${esc(thumbUrl(p.images?.[0]) || fallbackImg)}" alt=""><div><b>${esc(p.name)}</b>${money(p.price)}</div>`;
   openDialog(dlg);
   setTimeout(() => dlg.querySelector('input[name=phone]').focus(), 50);
 }
@@ -270,7 +273,7 @@ function renderCartDrawer() {
   }
   body.innerHTML = cart.items.map((i) => `
     <div class="cart-item">
-      <a href="${productUrl(i)}"><img src="${esc(i.image || fallbackImg)}" alt=""></a>
+      <a href="${productUrl(i)}"><img src="${esc(thumbUrl(i.image) || fallbackImg)}" alt=""></a>
       <div>
         <a class="cart-item__name" href="${productUrl(i)}">${esc(i.name)}</a>
         <div class="cart-item__price">${money(i.price * i.qty)}</div>
@@ -316,29 +319,6 @@ function renderCartDrawer() {
 }
 
 export function openCart() { renderCartDrawer(); openDialog($('#cart-dialog')); }
-
-// ---------- Product card ----------
-export function productCard(p) {
-  const d = discount(p);
-  const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(' · ');
-  return `
-  <article class="card${p.in_stock ? '' : ' card--out'}">
-    <a class="card__media" href="${productUrl(p)}" tabindex="-1" aria-hidden="true">
-      <span class="card__badges">${d ? `<span class="tag tag--sale">−${d}%</span>` : ''}${p.is_hit ? '<span class="tag tag--hit">Хіт</span>' : ''}</span>
-      <img src="${esc(p.images?.[0] || fallbackImg)}" alt="" loading="lazy" decoding="async" width="220" height="220">
-    </a>
-    <a class="card__title" href="${productUrl(p)}">${esc(p.name)}</a>
-    <div class="card__specs">${esc(specs)}</div>
-    <div class="card__bottom">
-      <div>
-        <span class="price-old">${d ? money(p.old_price) : ''}</span>
-        <span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>
-      </div>
-      ${p.in_stock ? `<button class="cart-btn" data-id="${p.id}" aria-label="Додати в кошик">${icon('cart')}</button>` : ''}
-    </div>
-    <div class="stock${p.in_stock ? '' : ' stock--out'}">${p.in_stock ? 'Є в наявності' : 'Немає в наявності'}</div>
-  </article>`;
-}
 
 export function bindCartButtons(root, getProduct) {
   root.addEventListener('click', (e) => {
@@ -502,7 +482,6 @@ export function initPage() {
   injectDialogs();
   initHeader();
   initChat();
-  applySettings();
   cart.render();
   cart.sync();
 }

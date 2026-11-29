@@ -56,9 +56,12 @@ try {
     await p.goto(BASE + '/');
     await p.waitForSelector('.js-grid .card');
     assert((await p.locator('.js-grid .card').count()) >= 10, 'мало товарів');
-    await p.click('.js-chips [data-cat=solar]');
-    assert((await p.locator('.js-grid .card').count()) === 2, 'фільтр solar');
-    assert(p.url().includes('cat=solar'), 'URL без cat');
+    await p.click('.js-chips a[href="/soniachni-paneli"]');
+    await p.waitForURL('**/soniachni-paneli');
+    assert((await p.locator('.js-grid .card').count()) === 2, 'категорія solar');
+    assert((await p.textContent('h1')).includes('Сонячні панелі'), 'h1 категорії');
+    await p.selectOption('.js-sort', 'cheap');
+    assert((await p.locator('.js-grid .card').count()) === 2, 'сортування в категорії');
     await p.goto(BASE + '/?q=delta');
     await p.waitForSelector('.js-grid .card');
     assert((await p.locator('.js-grid .card').count()) === 3, 'пошук delta');
@@ -213,9 +216,58 @@ try {
     await p.close();
   });
 
+  await step('SEO: категорії, підбірки, інфосторінки, фід, robots', async () => {
+    const r = await fetch(`${BASE}/?cat=solar`, { redirect: 'manual' });
+    assert(r.status === 301 && r.headers.get('location').endsWith('/soniachni-paneli'), 'редирект ?cat=');
+    const cat = await (await fetch(`${BASE}/zariadni-stantsii`)).text();
+    assert(/<h1[^>]*>Зарядні станції</.test(cat), 'h1 категорії в HTML');
+    assert(cat.includes('Часті питання') && cat.includes('class="seo-intro"'), 'текст і FAQ категорії');
+    assert(!cat.includes('class="hero"'), 'на категорії не має бути банера головної');
+    const land = await (await fetch(`${BASE}/zariadni-stantsii/dlia-kotla`)).text();
+    assert(land.includes('Зарядні станції для газового котла') && land.includes('"BreadcrumbList"'), 'посадкова сторінка');
+    assert((await fetch(`${BASE}/zariadni-stantsii/nope`)).status === 404, '404 для невідомої підбірки');
+    const info = await (await fetch(`${BASE}/harantiia-i-povernennia`)).text();
+    assert(info.includes('14 днів'), 'сторінка гарантії');
+    const prod = await (await fetch(`${BASE}/p/ecoflow-delta-2`)).text();
+    assert(prod.includes('hasMerchantReturnPolicy') && prod.includes('id="product-data"'), 'розширена розмітка товару');
+    assert(prod.includes('content-security-policy') === false, 'CSP має бути заголовком, а не в HTML');
+    const head = await fetch(`${BASE}/p/ecoflow-delta-2`);
+    assert(head.headers.get('content-security-policy'), 'немає CSP на SSR-сторінці');
+    const feed = await (await fetch(`${BASE}/merchant-feed.xml`)).text();
+    assert(feed.includes('<g:price>') && feed.includes('<g:availability>'), 'фід Merchant Center');
+    const robots = await (await fetch(`${BASE}/robots.txt`)).text();
+    assert(!/Disallow: \/api\/\n/.test(robots) && robots.includes('Disallow: /api/admin/'), 'robots не має блокувати публічне API');
+    const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    assert(sm.includes('/zariadni-stantsii</loc>') && sm.includes('/kontakty</loc>'), 'sitemap з категоріями й інфосторінками');
+  });
+
+  await step('Відгук: форма → модерація в адмінці → зірки на сайті й у schema.org', async () => {
+    const p = await newPage();
+    await p.goto(BASE + '/p/bluetti-ac180');
+    await p.click('.review-form summary');
+    await p.click('label[for="rate-4"]');
+    await p.fill('#rv-name', 'Олена <b>');
+    await p.fill('#rv-text', 'Тримає котел всю ніч, дуже задоволена!');
+    await p.click('.js-review [type=submit]');
+    await p.waitForSelector('.review-thanks');
+    assert(lastSend().payload.text.includes('Новий відгук'), 'немає сповіщення в Telegram');
+    let html = await (await fetch(`${BASE}/p/bluetti-ac180`)).text();
+    assert(!html.includes('Тримає котел всю ніч'), 'відгук не повинен зʼявитися до модерації');
+    await p.goto(BASE + '/admin/');
+    await p.fill('#pwd', PASS);
+    await p.click('.js-login button');
+    await p.waitForSelector('.js-rows tr[data-id]');
+    await p.click('[data-tab=inbox]');
+    await p.click('.js-reviews .js-approve');
+    await p.waitForSelector('text=Відгук опубліковано');
+    html = await (await fetch(`${BASE}/p/bluetti-ac180`)).text();
+    assert(html.includes('Тримає котел всю ніч') && html.includes('"aggregateRating"') && html.includes('Олена &lt;b&gt;'), 'відгук/рейтинг після модерації');
+    await p.close();
+  });
+
   await step('Мобільна версія без горизонтального скролу', async () => {
     const p = await newPage({ width: 360, height: 780 });
-    for (const url of ['/', '/p/bluetti-ac180']) {
+    for (const url of ['/', '/p/bluetti-ac180', '/zariadni-stantsii', '/kontakty']) {
       await p.goto(BASE + url, { waitUntil: 'networkidle' });
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert(overflow <= 0, `${url}: горизонтальний скрол ${overflow}px`);
