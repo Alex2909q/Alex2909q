@@ -540,7 +540,7 @@ main.page { flex: 1 0 auto; }
 @media (hover: hover) and (pointer: fine) { .faq summary:hover { color: var(--brand-press); } }
 
 /* Інфосторінки з карткою допомоги */
-.info-layout { display: grid; grid-template-columns: minmax(0, 760px) 320px; gap: 20px; align-items: start; }
+.info-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .info-page { max-width: none; }
 .help-card { position: sticky; top: 88px; display: grid; gap: 12px; }
 .help-card h2 { font-size: 18px; margin: 0; }
@@ -707,3 +707,4 @@ main.page { flex: 1 0 auto; }
 @media (max-width: 900px) and (min-width: 600px) { .js-hits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* кнопка чату не накриває нижній рядок футера */
 @media (max-width: 720px) { .footer { padding-bottom: 84px; } }
+.info-layout > .info-page { margin-top: 0; }
