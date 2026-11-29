@@ -4,7 +4,7 @@ initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
 
 const root = $('.js-product');
-const slug = new URLSearchParams(location.search).get('slug');
+const slug = decodeURIComponent((location.pathname.match(/^\/p\/([^/]+)/) || [])[1] || '') || new URLSearchParams(location.search).get('slug');
 
 // Типові прилади для калькулятора часу роботи (Вт)
 const DEVICES = [

@@ -9,6 +9,11 @@ export const onRequestPut = handler(async ({ request, env }) => {
   const out = {};
   for (const k of Object.keys(DEFAULT_SETTINGS)) if (k in input) out[k] = str(input[k], 120);
   if (out.telegram_username) out.telegram_username = out.telegram_username.replace(/^@/, '').replace(/[^\w]/g, '');
+  if ('google_site_verification' in out) {
+    // можна вставити весь тег <meta ... content="КОД"> — беремо лише код
+    const m = /content=["']([^"']+)/.exec(out.google_site_verification);
+    out.google_site_verification = (m ? m[1] : out.google_site_verification).replace(/[^\w-]/g, '').slice(0, 100);
+  }
   const merged = { ...(await loadSettings(env)), ...out };
   await env.DB.prepare(`INSERT OR REPLACE INTO meta(key, value) VALUES('settings', ?)`).bind(JSON.stringify(merged)).run();
   return json(merged);

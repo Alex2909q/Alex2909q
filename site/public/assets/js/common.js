@@ -12,7 +12,7 @@ export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const money = (n) => `${Number(n || 0).toLocaleString('uk-UA')} ₴`;
-export const productUrl = (p) => `/product.html?slug=${encodeURIComponent(p.slug)}`;
+export const productUrl = (p) => `/p/${encodeURIComponent(p.slug)}`;
 export const discount = (p) => (p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0);
 export const fallbackImg = '/assets/img/demo/station-dark.svg';
 

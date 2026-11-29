@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = {
   hours: 'Пн–Нд 9:00–20:00',
   city: 'Київ',
   telegram_username: '',
+  google_site_verification: '',
 };
 
 export async function loadSettings(env) {

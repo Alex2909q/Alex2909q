@@ -15,7 +15,9 @@ let products = [];
 
 const grid = $('.js-grid');
 const hits = $('.js-hits');
-grid.innerHTML = hits.innerHTML = Array.from({ length: 4 }, () => '<div class="card"><div class="skeleton" style="aspect-ratio:1"></div><div class="skeleton" style="height:14px;margin-top:12px"></div><div class="skeleton" style="height:22px;width:50%;margin-top:12px"></div></div>').join('');
+const skeleton = Array.from({ length: 4 }, () => '<div class="card"><div class="skeleton" style="aspect-ratio:1"></div><div class="skeleton" style="height:14px;margin-top:12px"></div><div class="skeleton" style="height:22px;width:50%;margin-top:12px"></div></div>').join('');
+if (!grid.children.length) grid.innerHTML = skeleton; // інакше там уже товари з сервера
+hits.innerHTML = skeleton;
 
 bindCartButtons(document, (id) => products.find((p) => p.id === id));
 

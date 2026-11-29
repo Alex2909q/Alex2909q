@@ -57,7 +57,7 @@ export const onRequestPost = handler(async ({ request, env }) => {
   ];
   if (items.length) {
     lines.push('', '<b>Товари:</b>');
-    for (const i of items) lines.push(`• <a href="${origin}/product.html?slug=${encodeURIComponent(i.slug)}">${escHtml(i.name)}</a> × ${i.qty} — ${formatUah(i.price * i.qty)}${i.in_stock ? '' : ' ⚠️ <i>немає в наявності</i>'}`);
+    for (const i of items) lines.push(`• <a href="${origin}/p/${encodeURIComponent(i.slug)}">${escHtml(i.name)}</a> × ${i.qty} — ${formatUah(i.price * i.qty)}${i.in_stock ? '' : ' ⚠️ <i>немає в наявності</i>'}`);
     lines.push(`<b>Разом: ${formatUah(total)}</b>`);
   }
   if (comment) lines.push('', `💬 ${escHtml(comment)}`);

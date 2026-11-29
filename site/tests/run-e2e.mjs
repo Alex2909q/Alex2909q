@@ -67,12 +67,12 @@ try {
 
   await step('Картка товару + калькулятор + невідомий slug', async () => {
     const p = await newPage();
-    await p.goto(BASE + '/product.html?slug=ecoflow-delta-2');
+    await p.goto(BASE + '/p/ecoflow-delta-2');
     await p.waitForSelector('.pdp__title');
     assert((await p.textContent('.pdp__title')).includes('DELTA 2'), 'назва');
     assert((await p.textContent('.js-calc')).includes('год'), 'калькулятор');
-    await p.goto(BASE + '/product.html?slug=nope');
-    await p.waitForSelector('text=Товар не знайдено');
+    await p.goto(BASE + '/p/nope');
+    await p.waitForSelector('text=Сторінку не знайдено');
     await p.close();
   });
 
@@ -193,9 +193,29 @@ try {
     await p.close();
   });
 
+  await step('SEO: HTML товару без JS, schema.org, sitemap, редиректи, 404', async () => {
+    const html = await (await fetch(`${BASE}/p/ecoflow-delta-2`)).text();
+    assert(html.includes('<h1 class="pdp__title">EcoFlow DELTA 2'), 'немає h1 у серверному HTML');
+    assert(html.includes('"@type":"Product"') && html.includes('"priceCurrency":"UAH"'), 'немає розмітки Product');
+    assert(html.includes('rel="canonical"') && html.includes('og:title'), 'немає canonical/og');
+    const home = await (await fetch(`${BASE}/`)).text();
+    assert(home.includes('href="/p/bluetti-ac180"'), 'на головній немає посилань на товари в HTML');
+    const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    assert(sm.includes('/p/ecoflow-delta-2'), 'sitemap без товарів');
+    assert((await fetch(`${BASE}/robots.txt`)).ok, 'robots.txt');
+    const r = await fetch(`${BASE}/product?slug=bluetti-ac180`, { redirect: 'manual' });
+    assert(r.status === 301 && r.headers.get('location').endsWith('/p/bluetti-ac180'), 'редирект зі старої адреси');
+    assert((await fetch(`${BASE}/p/nope`)).status === 404, 'невідомий товар має давати 404');
+    const p = await newPage();
+    await p.goto(BASE + '/p/bluetti-ac180');
+    await p.waitForSelector('.js-buy');
+    assert((await p.textContent('.pdp__title')).includes('AC180'), 'гідратація сторінки товару');
+    await p.close();
+  });
+
   await step('Мобільна версія без горизонтального скролу', async () => {
     const p = await newPage({ width: 360, height: 780 });
-    for (const url of ['/', '/product.html?slug=bluetti-ac180']) {
+    for (const url of ['/', '/p/bluetti-ac180']) {
       await p.goto(BASE + url, { waitUntil: 'networkidle' });
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert(overflow <= 0, `${url}: горизонтальний скрол ${overflow}px`);

@@ -443,6 +443,7 @@ async function loadSettings() {
     const [s, me] = await Promise.all([api('/api/admin/settings'), api('/api/admin/me')]);
     const f = $('.js-settings');
     for (const k of Object.keys(s)) if (f.elements[k]) f.elements[k].value = s[k];
+    $('.js-sitemap-url').textContent = `${location.origin}/sitemap.xml`;
     const t = me.telegram || {};
     const ready = t.token && t.chat;
     $('.js-tg-status').innerHTML = ready
