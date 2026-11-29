@@ -68,6 +68,10 @@ export const SCHEMA = [
     ts INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_hits ON hits(key, ts)`,
+  `CREATE TABLE IF NOT EXISTS slug_redirects (
+    old_slug TEXT PRIMARY KEY,
+    product_id INTEGER NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL

@@ -10,6 +10,9 @@ export const onRequestPut = handler(async ({ request, env, params }) => {
   if (data.slug && data.slug !== existing.slug) {
     const dup = await env.DB.prepare('SELECT id FROM products WHERE slug = ? AND id != ?').bind(data.slug, id).first();
     if (dup) throw new HttpError(`Адреса «${data.slug}» вже зайнята іншим товаром`);
+    // стара адреса вестиме на нову (301), щоб не втратити позиції в Google
+    await env.DB.prepare('INSERT OR REPLACE INTO slug_redirects(old_slug, product_id) VALUES (?, ?)').bind(existing.slug, id).run();
+    await env.DB.prepare('DELETE FROM slug_redirects WHERE old_slug = ?').bind(data.slug).run();
   }
   if (!('slug' in input)) delete data.slug;
   // стара ціна має сенс лише якщо вона більша за поточну

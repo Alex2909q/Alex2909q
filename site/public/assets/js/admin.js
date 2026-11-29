@@ -460,7 +460,11 @@ async function loadSettings() {
 $('.js-settings').addEventListener('submit', async (e) => {
   e.preventDefault();
   const body = Object.fromEntries(new FormData(e.target));
-  try { await api('/api/admin/settings', { method: 'PUT', body }); toast('Контакти збережено'); } catch (ex) { toast(ex.message, 'error'); }
+  try {
+    const saved = await api('/api/admin/settings', { method: 'PUT', body });
+    for (const k of Object.keys(saved)) if (e.target.elements[k]) e.target.elements[k].value = saved[k];
+    toast('Налаштування збережено');
+  } catch (ex) { toast(ex.message, 'error'); }
 });
 $('.js-tg-setup').addEventListener('click', async (e) => {
   e.target.disabled = true;

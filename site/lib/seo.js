@@ -5,6 +5,24 @@ import { escHtml, rowToProduct } from './core.js';
 import { loadSettings } from '../functions/api/settings.js';
 
 export const SITE_NAME = 'ВольтМаркет';
+
+// Ті самі заголовки безпеки, що й у public/_headers (на відповіді Functions _headers не діє)
+export const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'content-security-policy': "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+};
+export const htmlHeaders = (extra = {}) => ({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=60', ...SECURITY_HEADERS, ...extra });
+
+// Правильне узгодження числівника: 1 товар, 2 товари, 5 товарів
+export function plural(n, [one, few, many]) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
+}
 export const CATEGORY_NAMES = {
   stations: 'Зарядні станції', solar: 'Сонячні панелі', batteries: 'Додаткові батареї', accessories: 'Аксесуари',
 };

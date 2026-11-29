@@ -3,9 +3,14 @@ import { visibleProducts, CATEGORY_NAMES } from '../lib/seo.js';
 
 // GET /sitemap.xml — карта сайту для Google Search Console
 export async function onRequestGet({ request, env }) {
-  await ensureSchema(env);
   const origin = new URL(request.url).origin;
-  const products = await visibleProducts(env);
+  let products = [];
+  try {
+    await ensureSchema(env);
+    products = await visibleProducts(env);
+  } catch (e) {
+    return new Response('Sitemap тимчасово недоступний', { status: 503, headers: { 'retry-after': '600', 'content-type': 'text/plain; charset=utf-8' } });
+  }
   const day = (s) => (s ? s.slice(0, 10) : new Date().toISOString().slice(0, 10));
   const urls = [
     { loc: `${origin}/`, priority: '1.0' },
