@@ -26,8 +26,9 @@ function specRows(p) {
     p.weight_kg && ['Вага', `${String(p.weight_kg).replace('.', ',')} кг`],
   ].filter(Boolean);
   const custom = p.specs || [];
-  const names = new Set(custom.map(([k]) => k.toLowerCase()));
-  return [...base.filter(([k]) => !names.has(k.toLowerCase())), ...custom];
+  const names = custom.map(([k]) => k.toLowerCase());
+  // не дублюємо: «Потужність» не показуємо, якщо є «Вихідна потужність» тощо
+  return [...base.filter(([k]) => !names.some((n) => n.includes(k.toLowerCase()))), ...custom];
 }
 
 function render(p) {
