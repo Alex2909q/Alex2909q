@@ -239,6 +239,14 @@ try {
     assert(!/Disallow: \/api\/\n/.test(robots) && robots.includes('Disallow: /api/admin/'), 'robots не має блокувати публічне API');
     const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
     assert(sm.includes('/zariadni-stantsii</loc>') && sm.includes('/kontakty</loc>'), 'sitemap з категоріями й інфосторінками');
+    for (const u of ['/robots.txt', '/sitemap.xml', '/merchant-feed.xml', '/zariadni-stantsii', '/p/ecoflow-delta-2']) {
+      assert((await fetch(BASE + u, { method: 'HEAD' })).status === 200, `HEAD ${u}`);
+    }
+    for (const u of ['/page', '/404']) assert((await fetch(BASE + u)).status === 404, `${u} має бути 404`);
+    const slash = await fetch(`${BASE}/aksesuary/`, { redirect: 'manual' });
+    assert(slash.status === 301 && slash.headers.get('location').endsWith('/aksesuary'), 'слеш у кінці → 301');
+    const srch = await (await fetch(`${BASE}/?q=delta`)).text();
+    assert(srch.includes('Результати пошуку') && (srch.match(/class="card[ "]/g) || []).length === 3, 'пошук рендериться на сервері');
   });
 
   await step('Відгук: форма → модерація в адмінці → зірки на сайті й у schema.org', async () => {

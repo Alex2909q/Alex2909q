@@ -1,13 +1,13 @@
 // Головна, сторінки категорій і підбірок. Сервер уже віддав товари в HTML;
 // тут — кошик, фільтр за брендом, сортування і пошук на головній.
 import { initPage, loadProducts, productCard, bindCartButtons, $, esc, toast, formatPhoneInput, submitLead, cart, embedded } from './common.js';
+import { filterAndSort, SORTS } from './shared.js';
 
 initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
 
 const page = embedded('page-data') || { kind: 'home', cat: '', products: null };
 const params = new URLSearchParams(location.search);
-const SORTS = ['popular', 'cheap', 'expensive', 'capacity'];
 const state = {
   q: page.kind === 'home' ? (params.get('q') || '').trim().slice(0, 100) : '',
   brand: params.get('brand') || '',
@@ -27,24 +27,6 @@ function syncUrl() {
   history.replaceState(null, '', `${location.pathname}${p.toString() ? `?${p}` : ''}${location.hash}`);
 }
 
-function matches(p) {
-  if (state.brand && p.brand !== state.brand) return false;
-  if (state.q) {
-    const hay = `${p.name} ${p.brand} ${p.short} ${p.capacity_wh || ''} ${p.power_w || ''} ${p.battery}`.toLowerCase();
-    return state.q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
-  }
-  return true;
-}
-
-function sorted(list) {
-  const l = [...list];
-  if (state.sort === 'cheap') l.sort((a, b) => a.price - b.price);
-  if (state.sort === 'expensive') l.sort((a, b) => b.price - a.price);
-  if (state.sort === 'capacity') l.sort((a, b) => (b.capacity_wh || 0) - (a.capacity_wh || 0));
-  if (state.sort !== 'popular') l.sort((a, b) => Number(b.in_stock) - Number(a.in_stock));
-  return l;
-}
-
 function renderToolbar() {
   const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
   const sel = $('.js-brand');
@@ -61,7 +43,7 @@ function render() {
     $('#catalog-title').textContent = `Результати пошуку «${state.q}»`;
     document.title = `Пошук: ${state.q} — ВольтМаркет`;
   }
-  const list = sorted(products.filter(matches));
+  const list = filterAndSort(products, state);
   const note = $('.js-note');
   note.hidden = !filtering;
   note.innerHTML = filtering ? `Знайдено товарів: <b>${list.length}</b> · <a href="${location.pathname}#catalog" class="js-reset" style="color:var(--brand-text);font-weight:600">скинути фільтри</a>` : '';
@@ -79,7 +61,8 @@ function start(list) {
   products = list;
   if (state.brand && !products.some((p) => p.brand === state.brand)) state.brand = '';
   renderToolbar();
-  if (state.q || state.brand || state.sort !== 'popular' || !grid.querySelector('.card')) render();
+  // сервер уже відфільтрував і відсортував сітку — перемальовуємо лише якщо HTML без товарів
+  if (!page.filtered && (state.q || state.brand || state.sort !== 'popular' || !grid.querySelector('.card'))) render();
   if (hits && !hits.children.length) {
     hits.innerHTML = products.filter((p) => p.is_hit && p.in_stock).slice(0, 4).map(productCard).join('');
   }

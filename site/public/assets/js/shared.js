@@ -87,5 +87,24 @@ export function productCard(p) {
   </article>`;
 }
 
+export const SORTS = ['popular', 'cheap', 'expensive', 'capacity'];
+export function filterAndSort(list, { q = '', brand = '', sort = 'popular' } = {}) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const out = list.filter((p) => {
+    if (brand && p.brand !== brand) return false;
+    if (!words.length) return true;
+    const hay = `${p.name} ${p.brand} ${p.short} ${p.capacity_wh || ''} ${p.power_w || ''} ${p.battery}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  if (sort === 'cheap') out.sort((a, b) => a.price - b.price);
+  if (sort === 'expensive') out.sort((a, b) => b.price - a.price);
+  if (sort === 'capacity') out.sort((a, b) => (b.capacity_wh || 0) - (a.capacity_wh || 0));
+  if (sort !== 'popular') out.sort((a, b) => Number(b.in_stock) - Number(a.in_stock));
+  return out;
+}
+
+// Справжній телефон (не заглушка з шаблону)
+export const realPhone = (s) => (s && s.phone && !/0{6}/.test(s.phone) ? s.phone : '');
+
 export const categoryLinksHtml = (current, counts = {}) => CATEGORIES.map((c) => `
     <li><a class="cat-link" href="/${c.slug}" aria-current="${current === c.id}">${icon(c.icon)}${c.name}<span class="count">${counts[c.id] || ''}</span></a></li>`).join('');

@@ -517,8 +517,8 @@ async function start() {
   await loadProducts().catch((e) => toast(e.message, 'error'));
   const tab = location.hash.slice(1);
   setTab(['products', 'inbox', 'settings'].includes(tab) ? tab : 'products');
-  api('/api/admin/inbox').then(({ chats }) => {
-    const waiting = chats.filter((c) => c.last_sender === 'visitor').length;
+  api('/api/admin/inbox').then(({ chats, reviews = [] }) => {
+    const waiting = chats.filter((c) => c.last_sender === 'visitor').length + reviews.filter((r) => !r.approved).length;
     const b = $('.js-inbox-count');
     b.textContent = waiting; b.hidden = !waiting;
   }).catch(() => {});

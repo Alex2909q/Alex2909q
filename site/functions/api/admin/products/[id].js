@@ -1,4 +1,4 @@
-import { handler, json, bad, readJson, rowToProduct, cleanProduct, updateProductStmt, deleteOrphanImages, HttpError } from '../../../../lib/core.js';
+import { handler, json, bad, readJson, rowToProduct, cleanProduct, updateProductStmt, deleteOrphanImages, assertUniqueSku, HttpError } from '../../../../lib/core.js';
 
 // PUT /api/admin/products/:id — оновити товар (можна передати лише частину полів)
 export const onRequestPut = handler(async ({ request, env, params }) => {
@@ -15,6 +15,7 @@ export const onRequestPut = handler(async ({ request, env, params }) => {
     await env.DB.prepare('DELETE FROM slug_redirects WHERE old_slug = ?').bind(data.slug).run();
   }
   if (!('slug' in input)) delete data.slug;
+  if (data.sku) await assertUniqueSku(env, data.sku, id);
   // стара ціна має сенс лише якщо вона більша за поточну
   const finalPrice = data.price ?? existing.price;
   const finalOld = 'old_price' in data ? data.old_price : existing.old_price;

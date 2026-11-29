@@ -3,7 +3,7 @@ import { loadSettings } from './api/settings.js';
 import { visibleProducts, siteBase, productDescription } from '../lib/seo.js';
 import { categoryById, keySpecLine } from '../public/assets/js/shared.js';
 
-const x = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const x = (s) => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const price = (n) => `${Number(n).toFixed(2)} UAH`;
 
 // GET /merchant-feed.xml — фід товарів для Google Merchant Center (безкоштовні оголошення в «Покупках»).
@@ -21,7 +21,9 @@ export async function onRequestGet({ request, env }) {
   }
   const abs = (u) => (/^https?:/.test(u) ? u : base + u);
   const shipping = /^\d+$/.test(String(s.shipping_price ?? '')) ? `<g:shipping><g:country>UA</g:country><g:price>${price(s.shipping_price)}</g:price></g:shipping>` : '';
-  const items = products.map((p) => {
+  // Google Merchant Center не приймає товари без фото (SVG-ілюстрації не рахуються)
+  const withPhoto = products.filter((p) => p.images.some((u) => !/\.svg$/i.test(u)));
+  const items = withPhoto.map((p) => {
     const cat = categoryById(p.category);
     const imgs = p.images.filter((u) => !/\.svg$/i.test(u)).map(abs);
     const onSale = p.old_price && p.old_price > p.price;
@@ -57,8 +59,10 @@ export async function onRequestGet({ request, env }) {
   <title>ВольтМаркет</title>
   <link>${x(base)}/</link>
   <description>Зарядні станції, сонячні панелі й аксесуари</description>
+  <!-- товарів у фіді: ${withPhoto.length} з ${products.length} (без фото не потрапляють) -->
 ${items}
 </channel>
 </rss>`;
   return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
 }
+export const onRequestHead = onRequestGet;

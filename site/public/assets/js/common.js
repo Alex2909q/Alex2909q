@@ -232,7 +232,7 @@ function injectDialogs() {
       <div class="drawer__body">
         <ul class="cat-list">${CATEGORIES.map((c) => `<li><a class="cat-link" href="${categoryPath(c.id)}">${icon(c.icon)}${c.name}</a></li>`).join('')}</ul>
         <p class="menu-h">Популярне</p>
-        <ul class="cat-list">${POPULAR_LINKS.map(([href, name]) => `<li><a class="cat-link" href="${href}">${icon('chevron')}${name}</a></li>`).join('')}</ul>
+        <ul class="cat-list">${[...document.querySelectorAll('.js-popular a')].map((a) => `<li><a class="cat-link" href="${esc(a.getAttribute('href'))}">${icon('chevron')}${esc(a.textContent)}</a></li>`).join('')}</ul>
         <div class="sidebar__info">Консультація та замовлення<strong><a data-setting="phone" href="tel:">+380 00 000 00 00</a></strong><span data-setting="hours">Пн–Нд 9:00–20:00</span></div>
       </div>
     </div>

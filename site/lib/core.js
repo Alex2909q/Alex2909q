@@ -29,7 +29,8 @@ export class HttpError extends Error {
 
 export const clientIp = (request) => request.headers.get('cf-connecting-ip') || '0.0.0.0';
 
-export const str = (v, max = 500) => String(v ?? '').replace(/\u0000/g, '').trim().slice(0, max);
+// Прибираємо керівні символи (крім табуляції й переносів) — вони ламають XML-фід і JSON
+export const str = (v, max = 500) => String(v ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
 
 export function normalizePhone(raw) {
   // Український мобільний/міський: +380 XX XXX XX XX, де XX не починається з 0
@@ -51,7 +52,13 @@ export async function ensureSchema(env) {
   const { results: cols } = await env.DB.prepare('PRAGMA table_info(products)').all();
   const have = new Set(cols.map((c) => c.name));
   for (const [name, def] of Object.entries(PRODUCT_COLUMNS_V2)) {
-    if (!have.has(name)) await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${name} ${def}`).run();
+    if (have.has(name)) continue;
+    try {
+      await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${name} ${def}`).run();
+    } catch (e) {
+      // паралельний запит міг уже додати колонку — це не помилка
+      if (!/duplicate column/i.test(String(e && e.message))) throw e;
+    }
   }
   const seeded = await env.DB.prepare(`SELECT value FROM meta WHERE key='seeded'`).first();
   if (!seeded) {
@@ -142,6 +149,24 @@ export function slugify(s) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 }
 
+// Перевірка контрольної цифри EAN/GTIN
+export function validGtin(code) {
+  if (!/^(\d{8}|\d{12,14})$/.test(code)) return false;
+  const digits = code.split('').map(Number);
+  const check = digits.pop();
+  const sum = digits.reverse().reduce((s, d, i) => s + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+// Артикул має бути унікальним і не збігатися з автоматичним «VM-<id>» іншого товару
+export async function assertUniqueSku(env, sku, id = 0) {
+  if (!sku) return;
+  const auto = /^VM-(\d+)$/i.exec(sku);
+  if (auto && Number(auto[1]) !== id) throw new HttpError(`Артикул «${sku}» зарезервований для товару з кодом ${auto[1]} — оберіть інший`);
+  const dup = await env.DB.prepare('SELECT id FROM products WHERE sku = ? AND id != ?').bind(sku, id).first();
+  if (dup) throw new HttpError(`Артикул «${sku}» вже є в іншого товару`);
+}
+
 // Валідує та нормалізує дані товару з адмінки. partial=true — для часткового оновлення (CSV).
 export function cleanProduct(input, { partial = false } = {}) {
   const out = {};
@@ -191,7 +216,7 @@ export function cleanProduct(input, { partial = false } = {}) {
   if (!partial || has('sku')) out.sku = str(input.sku, 60);
   if (!partial || has('gtin')) {
     out.gtin = str(input.gtin, 20).replace(/\s/g, '');
-    if (out.gtin && !/^\d{8,14}$/.test(out.gtin)) throw new HttpError('Штрихкод (GTIN/EAN) — 8–14 цифр');
+    if (out.gtin && !validGtin(out.gtin)) throw new HttpError('Штрихкод (EAN/GTIN) некоректний — перевірте цифри (8, 12, 13 або 14 цифр з контрольною)');
   }
   if (!partial || has('seo_title')) out.seo_title = str(input.seo_title, 120);
   if (!partial || has('seo_description')) out.seo_description = str(input.seo_description, 300);

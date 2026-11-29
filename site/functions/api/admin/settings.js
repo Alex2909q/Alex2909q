@@ -24,7 +24,12 @@ export const onRequestPut = handler(async ({ request, env }) => {
     out.shipping_price = out.shipping_price.replace(/\s/g, '');
     if (!/^\d{1,6}$/.test(out.shipping_price)) throw new HttpError('Вартість доставки — ціле число гривень (0 — безкоштовно) або порожньо');
   }
-  if (out.edrpou && !/^\d{8,10}$/.test(out.edrpou.replace(/\s/g, ''))) throw new HttpError('ЄДРПОУ — 8 цифр, ІПН ФОП — 10 цифр');
+  if (out.edrpou) {
+    out.edrpou = out.edrpou.replace(/\s/g, '');
+    if (!/^(\d{8}|\d{10})$/.test(out.edrpou)) throw new HttpError('ЄДРПОУ — 8 цифр, ІПН ФОП — 10 цифр');
+  }
+  if (out.email && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(out.email)) throw new HttpError('Некоректний email');
+  if (out.phone && (out.phone.replace(/\D/g, '').length < 9 || /[<>"]/.test(out.phone))) throw new HttpError('Некоректний телефон, приклад: +380 67 123 45 67');
   const merged = { ...(await loadSettings(env)), ...out };
   await env.DB.prepare(`INSERT OR REPLACE INTO meta(key, value) VALUES('settings', ?)`).bind(JSON.stringify(merged)).run();
   return json(merged);
