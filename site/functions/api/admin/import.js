@@ -9,27 +9,35 @@ export const onRequestPost = handler(async ({ request, env }) => {
   let created = 0, updated = 0;
   const errors = [];
   const stmts = [];
-  const { results: all } = await env.DB.prepare('SELECT id, slug, price FROM products').all();
+  const { results: all } = await env.DB.prepare('SELECT id, slug, price, old_price FROM products').all();
   const bySlug = new Map(all.map((p) => [p.slug, p]));
+  const seen = new Set();
   rows.forEach((raw, i) => {
+    const line = i + 2;
     try {
-      const row = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+      if (!raw || typeof raw !== 'object') throw new HttpError('порожній рядок');
+      // Порожні клітинки не затирають дані. Виняток: порожня «old_price» прибирає знижку.
+      const row = Object.fromEntries(Object.entries(raw).filter(([k, v]) => k === 'old_price' || (v !== '' && v !== null && v !== undefined)));
       const slug = slugify(row.slug || row.name);
-      if (!slug) throw new HttpError('немає slug або назви');
+      if (!slug) throw new HttpError('немає slug або назви (потрібні колонки slug або name)');
+      if (seen.has(slug)) throw new HttpError(`«${slug}» уже був вище у файлі — рядок пропущено`);
+      seen.add(slug);
       const found = bySlug.get(slug);
       if (found) {
         const data = cleanProduct({ price: found.price, ...row }, { partial: true });
         delete data.slug;
-        if ('name' in data && !row.name) delete data.name;
+        if (!row.name) delete data.name;
+        const finalOld = 'old_price' in data ? data.old_price : found.old_price;
+        if (finalOld !== null && finalOld <= data.price) data.old_price = null;
         if (Object.keys(data).length) { stmts.push(updateProductStmt(env, found.id, data)); updated++; }
       } else {
+        if (!row.name) throw new HttpError(`товар «${slug}» не знайдено, а для нового потрібна назва (name)`);
         const data = cleanProduct({ ...row, slug });
         stmts.push(insertProductStmt(env, data));
-        bySlug.set(slug, { id: -1, slug, price: data.price });
         created++;
       }
     } catch (e) {
-      errors.push(`Рядок ${i + 2}: ${e.message}`);
+      errors.push(`Рядок ${line}: ${e.message}`);
     }
   });
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));

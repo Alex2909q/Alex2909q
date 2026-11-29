@@ -60,12 +60,20 @@ export async function ensureSchema(env) {
 }
 
 // Простий rate-limit на D1: не більше `limit` подій за `windowSec` секунд.
-export async function rateLimit(env, key, limit, windowSec) {
+export async function checkLimit(env, key, limit, windowSec) {
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM hits WHERE key = ? AND ts > ?')
     .bind(key, now - windowSec).first();
   if (row.n >= limit) throw new HttpError('Забагато запитів. Спробуйте за кілька хвилин.', 429);
+}
+export async function recordHit(env, key) {
+  const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare('INSERT INTO hits(key, ts) VALUES(?, ?)').bind(key, now).run();
+  return now;
+}
+export async function rateLimit(env, key, limit, windowSec) {
+  await checkLimit(env, key, limit, windowSec);
+  const now = await recordHit(env, key);
   // прибирання старих записів (дешево, рідко)
   if (Math.random() < 0.02) {
     await env.DB.prepare('DELETE FROM hits WHERE ts < ?').bind(now - 86400).run();
@@ -86,17 +94,41 @@ export function rowToProduct(r) {
 }
 const safeParse = (s, fallback) => { try { return JSON.parse(s); } catch { return fallback; } };
 
-const intOrNull = (v) => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Math.round(Number(String(v).replace(/\s/g, '').replace(',', '.')));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+// Розбір чисел з адмінки/CSV. Порожньо → null; сміття → помилка (а не тихе затирання).
+function parseNum(v, label, { integer = true } = {}) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') { if (Number.isFinite(v) && v >= 0) return integer ? Math.round(v) : v; throw new HttpError(`${label}: некоректне число`); }
+  let s = String(v).replace(/[\s\u00a0\u202f]/g, '').replace(/(₴|грн\.?|uah)$/i, '');
+  if (s === '') return null;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s) && integer) s = s.replace(/[.,]/g, ''); // 37,999 / 1.299.000 — розділювач тисяч
+  else s = s.replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(s)) throw new HttpError(`${label}: «${String(v).slice(0, 30)}» — некоректне число`);
+  const n = Number(s);
+  return integer ? Math.round(n) : Math.round(n * 100) / 100;
+}
+const intOrNull = (v, label) => parseNum(v, label);
+const numOrNull = (v, label) => parseNum(v, label, { integer: false });
+const TRUE_WORDS = ['1', 'true', 'так', 'yes', 'y', '+', 'є', 'да', 'on'];
+const FALSE_WORDS = ['0', 'false', 'ні', 'no', 'n', '-', 'немає', 'нет', 'off'];
+function bool(v, d, label = 'Значення') {
+  if (v === undefined || v === null || v === '') return d;
+  if (typeof v === 'boolean') return v;
+  const s = String(v).trim().toLowerCase();
+  if (TRUE_WORDS.includes(s)) return true;
+  if (FALSE_WORDS.includes(s)) return false;
+  throw new HttpError(`${label}: «${String(v).slice(0, 20)}» — вкажіть так/ні або 1/0`);
+}
+const CATEGORY_ALIASES = {
+  stations: ['stations', 'зарядні станції', 'зарядна станція', 'станції'],
+  solar: ['solar', 'сонячні панелі', 'сонячна панель', 'панелі'],
+  batteries: ['batteries', 'додаткові батареї', 'батареї', 'акумулятори'],
+  accessories: ['accessories', 'аксесуари', 'аксесуар'],
 };
-const numOrNull = (v) => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(String(v).replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
-};
-const bool = (v, d) => (v === undefined ? d : v === true || v === 1 || v === '1' || v === 'true' || v === 'так');
+function parseCategory(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  for (const [id, names] of Object.entries(CATEGORY_ALIASES)) if (names.includes(s)) return id;
+  throw new HttpError(`Невідома категорія «${String(v).slice(0, 30)}». Можна: stations, solar, batteries, accessories`);
+}
 
 export function slugify(s) {
   const map = { а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',ы:'y',э:'e',ё:'e',ъ:'' };
@@ -118,20 +150,21 @@ export function cleanProduct(input, { partial = false } = {}) {
   }
   if (!partial || has('brand')) out.brand = str(input.brand, 80);
   if (!partial || has('category')) {
-    out.category = CATEGORIES.includes(input.category) ? input.category : 'stations';
+    out.category = input.category === undefined || input.category === '' ? 'stations' : parseCategory(input.category);
   }
   if (!partial || has('price')) {
-    out.price = intOrNull(input.price);
-    if (out.price === null) throw new HttpError('Вкажіть ціну (ціле число, грн)');
+    out.price = intOrNull(input.price, 'Ціна');
+    if (!out.price) throw new HttpError('Вкажіть ціну — ціле число більше 0, грн');
+    if (out.price > 10_000_000) throw new HttpError('Ціна завелика — перевірте число');
   }
   if (!partial || has('old_price')) {
-    out.old_price = intOrNull(input.old_price);
+    out.old_price = intOrNull(input.old_price, 'Стара ціна');
     if (out.old_price !== null && out.price != null && out.old_price <= out.price) out.old_price = null;
   }
-  if (!partial || has('capacity_wh')) out.capacity_wh = intOrNull(input.capacity_wh);
-  if (!partial || has('power_w')) out.power_w = intOrNull(input.power_w);
+  if (!partial || has('capacity_wh')) out.capacity_wh = intOrNull(input.capacity_wh, 'Ємність');
+  if (!partial || has('power_w')) out.power_w = intOrNull(input.power_w, 'Потужність');
   if (!partial || has('battery')) out.battery = str(input.battery, 40);
-  if (!partial || has('weight_kg')) out.weight_kg = numOrNull(input.weight_kg);
+  if (!partial || has('weight_kg')) out.weight_kg = numOrNull(input.weight_kg, 'Вага');
   if (!partial || has('short')) out.short = str(input.short, 300);
   if (!partial || has('description')) out.description = str(input.description, 8000);
   if (!partial || has('specs')) {
@@ -145,10 +178,10 @@ export function cleanProduct(input, { partial = false } = {}) {
     out.images = JSON.stringify(imgs.map((u) => str(u, 300))
       .filter((u) => /^\/(img|assets)\/[\w./-]+$/.test(u) || /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 12));
   }
-  if (!partial || has('in_stock')) out.in_stock = bool(input.in_stock, true) ? 1 : 0;
-  if (!partial || has('is_hit')) out.is_hit = bool(input.is_hit, false) ? 1 : 0;
-  if (!partial || has('visible')) out.visible = bool(input.visible, true) ? 1 : 0;
-  if (!partial || has('sort')) out.sort = intOrNull(input.sort) ?? 100;
+  if (!partial || has('in_stock')) out.in_stock = bool(input.in_stock, true, 'Наявність') ? 1 : 0;
+  if (!partial || has('is_hit')) out.is_hit = bool(input.is_hit, false, 'Хіт') ? 1 : 0;
+  if (!partial || has('visible')) out.visible = bool(input.visible, true, 'На сайті') ? 1 : 0;
+  if (!partial || has('sort')) out.sort = intOrNull(input.sort, 'Порядок') ?? 100;
   return out;
 }
 
@@ -159,6 +192,16 @@ export function insertProductStmt(env, p) {
     c.slug, c.name, c.brand ?? '', c.category ?? 'stations', c.price ?? 0, c.old_price ?? null, c.capacity_wh ?? null,
     c.power_w ?? null, c.battery ?? '', c.weight_kg ?? null, c.short ?? '', c.description ?? '', c.specs, c.images,
     c.in_stock ?? 1, c.is_hit ?? 0, c.visible ?? 1, c.sort ?? 100);
+}
+
+// Видалити з D1 фото, на які більше не посилається жоден товар
+export async function deleteOrphanImages(env, urls) {
+  for (const u of urls || []) {
+    const m = /^\/img\/([a-f0-9]{24})\.\w+$/.exec(u);
+    if (!m) continue;
+    const used = await env.DB.prepare('SELECT id FROM products WHERE images LIKE ? LIMIT 1').bind(`%/img/${m[1]}.%`).first();
+    if (!used) await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(m[1]).run();
+  }
 }
 
 export function updateProductStmt(env, id, fields) {
@@ -214,9 +257,17 @@ async function hmac(secret, data) {
 }
 const authSecret = (env) => `${env.ADMIN_PASSWORD}::${env.SESSION_SECRET || 'voltmarket'}`;
 
+// «Епоха» сесій: при виході збільшується, і всі видані раніше токени стають недійсними.
+async function sessionEpoch(env) {
+  const row = await env.DB.prepare(`SELECT value FROM meta WHERE key='session_epoch'`).first();
+  return row ? row.value : '0';
+}
+export async function revokeAdminSessions(env) {
+  await env.DB.prepare(`INSERT OR REPLACE INTO meta(key, value) VALUES('session_epoch', ?)`).bind(String(Date.now())).run();
+}
 export async function makeAdminToken(env, ttlSec = 60 * 60 * 12) {
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
-  return `${exp}.${await hmac(authSecret(env), `admin.${exp}`)}`;
+  return `${exp}.${await hmac(authSecret(env), `admin.${exp}.${await sessionEpoch(env)}`)}`;
 }
 
 export function timingSafeEqual(a, b) {
@@ -233,7 +284,7 @@ export async function isAdmin(request, env) {
   if (!m) return false;
   const [exp, sig] = decodeURIComponent(m[1]).split('.');
   if (!exp || !sig || Number(exp) < Date.now() / 1000) return false;
-  return timingSafeEqual(sig, await hmac(authSecret(env), `admin.${exp}`));
+  return timingSafeEqual(sig, await hmac(authSecret(env), `admin.${exp}.${await sessionEpoch(env)}`));
 }
 
 export function adminCookie(token, request, maxAge) {

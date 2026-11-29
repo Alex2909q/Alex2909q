@@ -19,16 +19,19 @@ const persist = mkdtempSync(join(tmpdir(), 'vm-e2e-'));
 const results = [];
 async function step(name, fn) {
   try { await fn(); results.push(['✓', name]); console.log('✓', name); }
-  catch (e) { results.push(['✗', name, e.message]); console.log('✗', name, '\n   ', e.message.split('\n')[0]); }
+  catch (e) { results.push(['✗', name, e.message]); console.log('✗', name, '\n   ', e.message.split('\n').slice(0, 3).join(' | ')); }
 }
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
 
+try { await fetch(`${BASE}/api/products`); console.error(`Порт ${PORT} зайнятий іншим процесом — зупиніть його`); process.exit(1); } catch { /* порт вільний */ }
 const { server: tg, calls } = await startMockTelegram(TG_PORT);
 const dev = spawn('npx', ['wrangler', 'pages', 'dev', 'public', '--d1', 'DB', '--port', String(PORT), '--compatibility-date=2025-09-01',
   '--persist-to', persist,
   '--binding', `ADMIN_PASSWORD=${PASS}`, '--binding', `TELEGRAM_BOT_TOKEN=${BOT}`, '--binding', 'TELEGRAM_CHAT_ID=111',
   '--binding', `TELEGRAM_API_BASE=http://127.0.0.1:${TG_PORT}`, '--binding', 'SESSION_SECRET=e2e'],
-{ cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'] });
+{ cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+const stopDev = () => { try { process.kill(-dev.pid, 'SIGTERM'); } catch {} };
+process.on('exit', stopDev);
 let devLog = '';
 dev.stdout.on('data', (d) => (devLog += d));
 dev.stderr.on('data', (d) => (devLog += d));
@@ -159,10 +162,31 @@ try {
     await p.setInputFiles('.js-upload', { name: 'a.png', mimeType: 'image/png', buffer: png });
     await p.waitForSelector('.js-images figure img[src^="/img/"]', { timeout: 8000 });
     await p.click('.js-editor [type=submit]');
-    await p.waitForSelector('text=Товар додано');
+    await p.waitForSelector('text=Товар додано', { timeout: 8000 }).catch(async (e) => {
+      throw new Error(`${e.message.split('\n')[0]} | form-error: ${await p.textContent('.js-editor .form-error')}`);
+    });
     const created = await (await fetch(`${BASE}/api/products/testova-stantsiia-e2e`)).json();
     assert(created.product && created.product.images[0].startsWith('/img/'), 'товар/фото не створено');
     assert((await fetch(BASE + created.product.images[0])).ok, 'фото не віддається');
+    await p.close();
+  });
+
+  await step('Імпорт CSV з Excel (Windows-1251, «;», «Так», ціна з пробілом)', async () => {
+    const cp = { 'і': 0xb3, 'І': 0xb2, 'ї': 0xbf, 'Ї': 0xaf, 'є': 0xba, 'Є': 0xaa, 'ґ': 0xb4, 'Ґ': 0xa5 };
+    const enc = (t) => Buffer.from([...t].map((ch) => { const c = ch.codePointAt(0); return cp[ch] ?? (c >= 0x410 && c <= 0x44f ? c - 0x410 + 0xc0 : c); }));
+    const csv = enc('Назва;Ціна;Наявність;slug\r\nСтанція Імпорт Ґ;12 500;Так;import-test\r\n;9 999;Ні;bluetti-eb3a\r\n');
+    const p = await newPage();
+    p.on('dialog', (d) => d.accept());
+    await p.goto(BASE + '/admin/');
+    await p.fill('#pwd', PASS);
+    await p.click('.js-login button');
+    await p.waitForSelector('.js-rows tr[data-id]');
+    await p.setInputFiles('.js-import', { name: 'excel.csv', mimeType: 'text/csv', buffer: csv });
+    await p.waitForSelector('.toast:has-text("Оновлено: 1, створено: 1")', { timeout: 8000 });
+    const created = await (await fetch(`${BASE}/api/products/import-test`)).json();
+    assert(created.product.name === 'Станція Імпорт Ґ' && created.product.price === 12500, 'кодування/ціна: ' + JSON.stringify(created.product?.name));
+    const eb = await (await fetch(`${BASE}/api/products/bluetti-eb3a`)).json();
+    assert(eb.product.price === 9999 && eb.product.in_stock === false, 'оновлення EB3A');
     await p.close();
   });
 
@@ -181,7 +205,7 @@ try {
   });
 } finally {
   await browser.close();
-  dev.kill('SIGTERM');
+  stopDev();
   tg.close();
   rmSync(persist, { recursive: true, force: true });
 }

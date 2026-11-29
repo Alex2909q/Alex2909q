@@ -56,6 +56,7 @@ export async function applySettings() {
     const s = await api('/api/settings');
     $$('[data-setting]').forEach((el) => {
       const key = el.dataset.setting;
+      if (s[key] === '') { (el.closest('li') || el).hidden = true; return; } // поле очищене в адмінці
       if (!s[key]) return;
       el.textContent = s[key];
       if (key === 'phone' && el.tagName === 'A') el.href = `tel:${s.phone.replace(/[^\d+]/g, '')}`;
@@ -93,6 +94,8 @@ export const cart = {
     $$('.cart-btn[data-id]').forEach((b) => {
       const inCart = this.has(Number(b.dataset.id));
       b.classList.toggle('is-in', inCart);
+      b.title = inCart ? 'У кошику' : 'Додати в кошик';
+      b.querySelector('use').setAttribute('href', `${ICONS}#${inCart ? 'check' : 'cart'}`);
       b.setAttribute('aria-label', inCart ? 'Вже в кошику — відкрити кошик' : 'Додати в кошик');
     });
     renderCartDrawer();
@@ -119,12 +122,21 @@ window.addEventListener('storage', (e) => { if (e.key === CART_KEY) { cart.items
 
 // ---------- Dialog helpers ----------
 export function openDialog(dlg) {
+  dlg.classList.remove('is-closing');
   if (!dlg.open) dlg.showModal();
 }
+// Закриття з короткою анімацією (вихід швидший за вхід)
+export function closeDialog(dlg) {
+  if (!dlg.open || dlg.classList.contains('is-closing')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { dlg.close(); return; }
+  dlg.classList.add('is-closing');
+  setTimeout(() => { dlg.classList.remove('is-closing'); dlg.close(); }, 190);
+}
 function wireDialog(dlg) {
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // клік по фону
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDialog(dlg); }); // клік по фону
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDialog(dlg); }); // Escape
   if (dlg.classList.contains('modal')) dlg.addEventListener('close', () => { const f = $('form', dlg); if (f) { f.reset(); $('.form-error', f).textContent = ''; } });
-  $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
+  $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => closeDialog(dlg)));
 }
 
 // ---------- Phone input ----------
@@ -177,8 +189,8 @@ export async function submitLead(form, extra = {}) {
 }
 
 const leadFields = (submitText, withComment = true) => `
-  <div class="field"><label for="__id-name">Ваше імʼя</label><input class="input" id="__id-name" name="name" autocomplete="name" maxlength="80" placeholder="Олександр" autofocus></div>
-  <div class="field"><label for="__id-phone">Телефон *</label><input class="input" id="__id-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="067 123 45 67"></div>
+  <div class="field"><label for="__id-phone">Телефон *</label><input class="input" id="__id-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="+380" autofocus aria-describedby="__id-phone-hint"><span class="form-note" id="__id-phone-hint">Наприклад: 067 123 45 67</span></div>
+  <div class="field"><label for="__id-name">Імʼя <span style="opacity:.7">(необовʼязково)</span></label><input class="input" id="__id-name" name="name" autocomplete="name" maxlength="80"></div>
   ${withComment ? `<div class="field"><label for="__id-comment">Коментар</label><textarea class="textarea" id="__id-comment" name="comment" maxlength="1000" placeholder="Що плануєте живити від станції?"></textarea></div>` : ''}
   <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <div class="form-error" role="alert"></div>
@@ -192,7 +204,7 @@ function injectDialogs() {
   <dialog class="modal" id="callback-dialog" aria-labelledby="cb-title">
     <div class="modal__box">
       <button class="modal__close" data-close aria-label="Закрити">${icon('close')}</button>
-      <h2 id="cb-title">Передзвонимо за 5 хвилин</h2>
+      <h2 id="cb-title">Передзвонимо протягом 15 хвилин</h2>
       <p>Залиште номер — консультант допоможе обрати станцію під ваші прилади.</p>
       <form data-kind="callback" novalidate>${withIds(leadFields('Чекаю дзвінка'), 'cb')}</form>
     </div>
@@ -231,7 +243,7 @@ function injectDialogs() {
       const dlg = form.closest('dialog');
       const extra = dlg.id === 'quick-dialog' && dlg.dataset.productId ? { items: [{ id: Number(dlg.dataset.productId), qty: 1 }] } : {};
       if (await submitLead(form, extra)) {
-        dlg.close();
+        closeDialog(dlg);
         toast(dlg.id === 'quick-dialog' ? 'Замовлення прийнято! Скоро передзвонимо.' : 'Дякуємо! Передзвонимо найближчим часом.');
       }
     });
@@ -253,7 +265,7 @@ function renderCartDrawer() {
   if (!cart.items.length) {
     body.innerHTML = `<div class="cart-empty">${icon('cart')}<p><b>Кошик порожній</b></p><p>Додайте станцію з каталогу — оформлення займе хвилину.</p></div>`;
     foot.innerHTML = `<button class="btn btn-outline btn-block" data-close-cart>Перейти до каталогу</button>`;
-    $('[data-close-cart]', foot).onclick = () => { $('#cart-dialog').close(); if (location.pathname !== '/') location.href = '/#catalog'; };
+    $('[data-close-cart]', foot).onclick = () => { closeDialog($('#cart-dialog')); if (location.pathname !== '/') location.href = '/#catalog'; };
     return;
   }
   body.innerHTML = cart.items.map((i) => `
@@ -273,11 +285,12 @@ function renderCartDrawer() {
   foot.innerHTML = `
     <div class="cart-total">${summary}</div>
     <form data-kind="order" novalidate class="js-order-form" style="display:grid;gap:10px">
-      <input class="input" name="name" autocomplete="name" placeholder="Ваше імʼя" maxlength="80" aria-label="Ваше імʼя">
       <input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Телефон, напр. 067 123 45 67" maxlength="20" required aria-label="Телефон">
+      <input class="input" name="name" autocomplete="name" placeholder="Імʼя (необовʼязково)" maxlength="80" aria-label="Імʼя">
       <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="form-error" role="alert"></div>
       <button class="btn btn-primary btn-lg btn-block" type="submit">Оформити замовлення</button>
+      <p class="form-note" style="margin:0;text-align:center">Доставка Новою поштою 1–2 дні · оплата при отриманні</p>
     </form>`;
   body.onclick = (e) => {
     const b = e.target.closest('button');
@@ -296,7 +309,7 @@ function renderCartDrawer() {
     const items = cart.items.map((i) => ({ id: i.id, qty: i.qty }));
     if (await submitLead(form, { items })) {
       cart.clear();
-      $('#cart-dialog').close();
+      closeDialog($('#cart-dialog'));
       toast('Замовлення прийнято! Менеджер звʼяжеться з вами.');
     }
   };

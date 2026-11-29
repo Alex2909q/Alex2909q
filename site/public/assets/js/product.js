@@ -1,4 +1,4 @@
-import { initPage, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, loadProducts, productCard, bindCartButtons } from './common.js';
+import { initPage, openDialog, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, loadProducts, productCard, bindCartButtons } from './common.js';
 
 initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -55,16 +55,18 @@ function render(p) {
         <div class="gallery__main"><img class="js-main-img" src="${esc(images[0])}" alt="${esc(p.name)}" width="600" height="600"></div>
         ${images.length > 1 ? `<div class="gallery__thumbs">${images.map((src, i) => `<button aria-label="Фото ${i + 1}" aria-current="${i === 0}" data-src="${esc(src)}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
       </div>
-      <div class="panel">
+      <div class="panel pdp__aside">
         <h1 class="pdp__title">${esc(p.name)}</h1>
-        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${p.id}</span>
-          <span class="stock${p.in_stock ? '' : ' stock--out'}" style="margin:0">${p.in_stock ? '● Є в наявності' : 'Немає в наявності'}</span></div>
+        <div class="pdp__meta">${p.brand ? `<span>Бренд: <b>${esc(p.brand)}</b></span>` : ''}<span>Код: ${p.id}</span></div>
         ${p.short ? `<p class="pdp__short">${esc(p.short)}</p>` : ''}
         <div class="buy-box">
+          <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
           <div>
             ${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}
-            <span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>
-            ${d ? ` <span class="tag tag--sale" style="vertical-align:middle">−${d}%</span>` : ''}
+            <div class="buy-box__price">
+              <span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>
+              ${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}
+            </div>
           </div>
           ${p.in_stock ? `
           <div class="buy-box__actions">
@@ -106,8 +108,14 @@ function render(p) {
     </div>
     <section class="section js-related" hidden aria-labelledby="rel-title">
       <div class="section__head"><h2 class="section__title" id="rel-title">Схожі товари</h2></div>
-      <div class="grid js-related-grid"></div>
-    </section>`;
+      <div class="grid grid--4 js-related-grid"></div>
+    </section>
+    ${p.in_stock ? `
+    <div class="buy-bar" role="region" aria-label="Швидка покупка">
+      <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span></div>
+      <button class="btn btn-primary js-buy-bar">${icon('cart')}<span>Купити</span></button>
+    </div>` : ''}`;
+  document.body.classList.toggle('has-buybar', p.in_stock);
 
   // Галерея
   $$('.gallery__thumbs button', root).forEach((b) => b.addEventListener('click', () => {
@@ -116,28 +124,30 @@ function render(p) {
   }));
 
   const buy = $('.js-buy', root);
+  const buyBar = $('.js-buy-bar', root);
   const updateBuy = () => {
-    if (!buy) return;
     const inCart = cart.has(p.id);
-    buy.querySelector('span').textContent = inCart ? 'У кошику' : 'Купити';
+    for (const b of [buy, buyBar]) if (b) b.querySelector('span').textContent = inCart ? 'У кошику' : 'Купити';
   };
   updateBuy();
   document.addEventListener('cart:change', updateBuy);
-  buy?.addEventListener('click', () => {
-    if (!cart.has(p.id)) { cart.add(p); toast(`«${p.name}» додано в кошик`); }
+  const onBuy = () => {
+    if (!cart.has(p.id)) cart.add(p);
     updateBuy();
     openCart();
-  });
+  };
+  buy?.addEventListener('click', onBuy);
+  buyBar?.addEventListener('click', onBuy);
   $('.js-quick', root)?.addEventListener('click', () => openQuickBuy(p));
   $('.js-notify', root)?.addEventListener('click', () => {
     const dlg = document.getElementById('callback-dialog');
+    openDialog(dlg);
     dlg.querySelector('textarea').value = `Повідомте, коли «${p.name}» буде в наявності`;
-    dlg.showModal();
   });
   $('.js-callback-inline', root).addEventListener('click', () => {
     const dlg = document.getElementById('callback-dialog');
+    openDialog(dlg);
     dlg.querySelector('textarea').value = `Питання щодо «${p.name}»`;
-    dlg.showModal();
   });
   // Кнопка чату, створена після initPage
   $$('.js-chat-open', root).forEach((b) => b.addEventListener('click', () => document.querySelector('.chat-fab').click()));

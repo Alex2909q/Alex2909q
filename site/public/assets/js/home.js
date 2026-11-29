@@ -68,7 +68,7 @@ function render() {
   const list = sorted(products.filter(matches));
   const note = $('.js-note');
   note.hidden = !filtering;
-  note.innerHTML = filtering ? `Знайдено товарів: <b>${list.length}</b> · <a href="/#catalog" style="color:var(--brand)">скинути фільтри</a>` : '';
+  note.innerHTML = filtering ? `Знайдено товарів: <b>${list.length}</b> · <a href="/#catalog" style="color:var(--brand-text);font-weight:600">скинути фільтри</a>` : '';
   grid.innerHTML = list.length ? list.map(productCard).join('') :
     `<div class="empty" style="grid-column:1/-1">Нічого не знайдено. Спробуйте інший запит або <button class="btn btn-ghost js-chat-open-inline" style="color:var(--brand)">запитайте консультанта</button></div>`;
   const inlineChat = $('.js-chat-open-inline');

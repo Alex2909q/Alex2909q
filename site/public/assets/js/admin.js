@@ -16,7 +16,11 @@ let products = [];
 const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id;
 
 // ---------- Вхід ----------
+let reopenEditor = false;
 function showLogin(msg) {
+  // Якщо сесія скінчилась під час редагування — зберігаємо введене і повертаємо редактор після входу
+  const ed = document.getElementById('editor');
+  if (ed && ed.open) { reopenEditor = true; ed.close(); msg = msg || 'Сесія завершилась. Увійдіть — редактор відкриється з вашими змінами.'; }
   $('#app').hidden = true;
   $('#login').hidden = false;
   if (msg) $('.js-login .form-error').textContent = msg;
@@ -30,7 +34,8 @@ $('.js-login').addEventListener('submit', async (e) => {
   try {
     await api('/api/admin/login', { method: 'POST', body: { password: $('#pwd').value } });
     $('#pwd').value = '';
-    start();
+    await start();
+    if (reopenEditor) { reopenEditor = false; editor.showModal(); }
   } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; }
 });
 $('.js-logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST' }).catch(() => {}); showLogin(); });
@@ -93,7 +98,7 @@ $('.js-rows').addEventListener('change', (e) => {
     const value = t.value.replace(/\s/g, '');
     if (String(p[t.dataset.field] ?? '') === value) return;
     patch(id, { [t.dataset.field]: value }, t).then((np) => {
-      if (np && t.dataset.field === 'old_price' && value && !np.old_price) toast('Стара ціна має бути більшою за поточну — знижку прибрано', 'error');
+      if (np && t.dataset.field === 'old_price' && /^\d+$/.test(value) && !np.old_price) toast('Стара ціна має бути більшою за поточну — знижку прибрано', 'error');
     });
   }
   if (t.classList.contains('js-toggle')) {
@@ -220,7 +225,12 @@ async function compress(file) {
 }
 async function uploadFiles(files) {
   const label = $('.js-upload-label');
-  const list = [...files].filter((f) => f.type.startsWith('image/')).slice(0, 12 - images.length);
+  const all = [...files];
+  const notImages = all.filter((f) => !f.type.startsWith('image/'));
+  if (notImages.length) toast(`Пропущено (не зображення): ${notImages.map((f) => f.name).join(', ')}`, 'error');
+  const imgs = all.filter((f) => f.type.startsWith('image/'));
+  const list = imgs.slice(0, Math.max(0, 12 - images.length));
+  if (imgs.length > list.length) toast(`Максимум 12 фото на товар — завантажено ${list.length} з ${imgs.length}`, 'error');
   for (const [i, f] of list.entries()) {
     label.textContent = `Завантаження ${i + 1} з ${list.length}…`;
     try {
@@ -251,6 +261,17 @@ $('.js-export').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+const CSV_ALIASES = {
+  'назва': 'name', 'товар': 'name', 'адреса': 'slug', 'бренд': 'brand', 'категорія': 'category', 'ціна': 'price',
+  'стара ціна': 'old_price', 'наявність': 'in_stock', 'в наявності': 'in_stock', 'на сайті': 'visible', 'показувати': 'visible',
+  'ємність': 'capacity_wh', 'ємність, вт·год': 'capacity_wh', 'потужність': 'power_w', 'потужність, вт': 'power_w',
+  'батарея': 'battery', 'тип батареї': 'battery', 'вага': 'weight_kg', 'вага, кг': 'weight_kg', 'короткий опис': 'short',
+};
+// Excel в українській локалі зберігає CSV у Windows-1251 — розпізнаємо кодування
+async function readCsvFile(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1251').decode(buf); }
+}
 function parseCsv(text) {
   text = text.replace(/^﻿/, '');
   const firstLine = text.split(/\r?\n/, 1)[0];
@@ -269,7 +290,8 @@ function parseCsv(text) {
   if (cur || row.length) { row.push(cur); rows.push(row); }
   const [head, ...body] = rows.filter((r) => r.some((x) => x.trim()));
   if (!head) return [];
-  const keys = head.map((h) => h.trim().toLowerCase());
+  const keys = head.map((h) => CSV_ALIASES[h.trim().toLowerCase()] || h.trim().toLowerCase());
+  if (!keys.some((k) => k === 'slug' || k === 'name')) throw new Error(`У першому рядку мають бути назви колонок: ${CSV_COLS.join(';')}`);
   return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()]).filter(([k]) => CSV_COLS.includes(k))));
 }
 $('.js-import').addEventListener('change', async (e) => {
@@ -277,9 +299,11 @@ $('.js-import').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!file) return;
   try {
-    const rows = parseCsv(await file.text());
+    const rows = parseCsv(await readCsvFile(file));
     if (!rows.length) throw new Error('У файлі немає рядків з даними');
     if (!confirm(`Імпортувати ${rows.length} рядк(ів)? Товари з існуючим slug буде оновлено, нові — створено.`)) return;
+    const preview = rows.slice(0, 3).map((r) => `• ${r.name || r.slug}${r.price ? ` — ${r.price} ₴` : ''}`).join('\n');
+    if (!confirm(`Перевірте, що текст читається правильно:\n${preview}\n\nПродовжити?`)) return;
     const res = await api('/api/admin/import', { method: 'POST', body: { rows } });
     toast(`Оновлено: ${res.updated}, створено: ${res.created}${res.errors.length ? `, помилок: ${res.errors.length}` : ''}`, res.errors.length ? 'error' : 'ok');
     if (res.errors.length) alert('Помилки імпорту:\n' + res.errors.join('\n'));

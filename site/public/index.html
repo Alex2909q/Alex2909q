@@ -98,8 +98,8 @@
               </ul>
             </div>
             <form class="js-consult-form" data-kind="consult" novalidate>
-              <div class="field"><label for="c-name">Ваше імʼя</label><input class="input" id="c-name" name="name" autocomplete="name" maxlength="80" placeholder="Олександр"></div>
-              <div class="field"><label for="c-phone">Телефон *</label><input class="input" id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="067 123 45 67"></div>
+              <div class="field"><label for="c-phone">Телефон *</label><input class="input" id="c-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="+380" aria-describedby="c-phone-hint"><span class="form-note" id="c-phone-hint">Наприклад: 067 123 45 67</span></div>
+              <div class="field"><label for="c-name">Імʼя <span style="opacity:.7">(необовʼязково)</span></label><input class="input" id="c-name" name="name" autocomplete="name" maxlength="80"></div>
               <div class="field"><label for="c-comment">Що плануєте живити?</label><textarea class="textarea" id="c-comment" name="comment" maxlength="1000" placeholder="Наприклад: роутер, холодильник, газовий котел"></textarea></div>
               <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
               <div class="form-error" role="alert"></div>
