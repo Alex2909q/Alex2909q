@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler pages dev public --d1 DB --port 8788 --compatibility-date=2025-09-01",
-    "test": "node tests/run-e2e.mjs"
+    "test": "node tests/run-e2e.mjs",
+    "deploy": "wrangler pages deploy --branch main",
+    "prices": "node catalog/build-sql.mjs --prices && wrangler d1 execute voltmarket --remote --file catalog/prices.sql"
   },
   "devDependencies": {
     "wrangler": "4.169.1"
