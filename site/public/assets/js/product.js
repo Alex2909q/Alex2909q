@@ -80,7 +80,7 @@ function render(p, related = [], reviews = [], fits = []) {
             ${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}
             <div class="buy-box__price">
               <span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>
-              ${d ? `<span class="tag tag--sale">${saleBadge(p)}</span>${discount(p) >= 1 ? `<span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}` : ''}
+              ${d ? `<span class="tag tag--sale">${saleBadge(p)}</span>` : ''}
             </div>
           </div>
           ${p.in_stock ? `

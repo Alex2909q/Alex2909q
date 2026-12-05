@@ -28,7 +28,7 @@ export const discount = (p) => (p.old_price && p.old_price > p.price ? Math.roun
 // Є знижка (стара ціна більша за поточну) — показуємо закреслену ціну навіть якщо знижка менша за 1%
 export const onSale = (p) => Boolean(p.old_price && p.old_price > p.price);
 // Значок знижки: «−7%», а для знижки менше 1% — сума («−100 ₴»)
-export const saleBadge = (p) => { const d = discount(p); return d >= 1 ? `−${d}%` : `−${money(p.old_price - p.price)}`; };
+export const saleBadge = (p) => `−${money(p.old_price - p.price)}`; // знижка в гривнях, не у відсотках
 export const productUrl = (p) => `/p/${encodeURIComponent(p.slug)}`;
 export const fallbackImg = '/assets/img/demo/station-dark.svg';
 
