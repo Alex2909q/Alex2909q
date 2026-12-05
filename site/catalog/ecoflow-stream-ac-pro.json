@@ -4,6 +4,7 @@
   "brand": "EcoFlow",
   "category": "stations",
   "price": 28900,
+  "old_price": 31000,
   "capacity_wh": 1920,
   "power_w": 1200,
   "battery": "LiFePO4",
