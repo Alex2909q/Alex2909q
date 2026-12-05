@@ -1,5 +1,5 @@
 import { initPage, openDialog, api, $, $$, esc, money, discount, icon, cart, openCart, openQuickBuy, toast, CATEGORIES, fallbackImg, productCard, bindCartButtons, embedded, thumbUrl, categoryPath, formatPhoneInput } from './common.js';
-import { specRows, stars, plural, fitsHtml } from './shared.js';
+import { specRows, stars, plural, fitsHtml, onSale, saleBadge } from './shared.js';
 
 initPage();
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -45,7 +45,7 @@ const REVIEW_FORM = `
 
 function render(p, related = [], reviews = [], fits = []) {
   // title і description сторінки вже правильно виставив сервер — не чіпаємо
-  const d = discount(p);
+  const d = onSale(p);
   const cat = CATEGORIES.find((c) => c.id === p.category);
   const images = p.images?.length ? p.images : [fallbackImg];
   const keySpecs = [
@@ -80,7 +80,7 @@ function render(p, related = [], reviews = [], fits = []) {
             ${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}
             <div class="buy-box__price">
               <span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>
-              ${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}
+              ${d ? `<span class="tag tag--sale">${saleBadge(p)}</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}
             </div>
           </div>
           ${p.in_stock ? `

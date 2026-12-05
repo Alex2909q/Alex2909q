@@ -25,6 +25,10 @@ export const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="tr
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const money = (n) => `${Number(n || 0).toLocaleString('uk-UA').replace(/[  ]/g, ' ')} ₴`;
 export const discount = (p) => (p.old_price && p.old_price > p.price ? Math.round((1 - p.price / p.old_price) * 100) : 0);
+// Є знижка (стара ціна більша за поточну) — показуємо закреслену ціну навіть якщо знижка менша за 1%
+export const onSale = (p) => Boolean(p.old_price && p.old_price > p.price);
+// Значок знижки: «−7%», а для знижки менше 1% — сума («−100 ₴»)
+export const saleBadge = (p) => { const d = discount(p); return d >= 1 ? `−${d}%` : `−${money(p.old_price - p.price)}`; };
 export const productUrl = (p) => `/p/${encodeURIComponent(p.slug)}`;
 export const fallbackImg = '/assets/img/demo/station-dark.svg';
 
@@ -69,12 +73,12 @@ export function stars(rating) {
 
 // i — позиція в сітці: перші 2 фото вантажимо одразу (вони на першому екрані)
 export function productCard(p, i = 99) {
-  const d = discount(p);
+  const d = onSale(p);
   const img = thumbUrl(p.images?.[0]) || fallbackImg;
   return `
   <article class="card${p.in_stock ? '' : ' card--out'}">
     <a class="card__media" href="${productUrl(p)}" tabindex="-1" aria-hidden="true">
-      <span class="card__badges">${d ? `<span class="tag tag--sale">−${d}%</span>` : ''}${p.is_hit ? '<span class="tag tag--hit">Хіт</span>' : ''}</span>
+      <span class="card__badges">${d ? `<span class="tag tag--sale">${saleBadge(p)}</span>` : ''}${p.is_hit ? '<span class="tag tag--hit">Хіт</span>' : ''}</span>
       <img src="${esc(img)}" alt="${esc(p.name)}" ${i < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="220" height="220">
     </a>
     <a class="card__title" href="${productUrl(p)}">${esc(p.name)}</a>

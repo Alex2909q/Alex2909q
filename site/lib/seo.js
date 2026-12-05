@@ -4,7 +4,7 @@
 import { ensureSchema, rowToProduct } from './core.js';
 import { loadSettings } from '../functions/api/settings.js';
 import {
-  CATEGORIES, categoryById, categoryPath, productCard, specRows, money, discount, plural, esc, icon,
+  CATEGORIES, categoryById, categoryPath, productCard, specRows, money, discount, onSale, saleBadge, plural, esc, icon,
   stars, categoryLinksHtml, keySpecLine, POPULAR_LINKS, filterAndSort, SORTS, readFilters, isFiltering, panelFilterCount, filtersPanelHtml, realPhone, realEmail, fitsHtml,
 } from '../public/assets/js/shared.js';
 import { CATEGORY_CONTENT, LANDINGS, MIN_INDEXABLE, HOME_CONTENT, isIndexableLanding } from './catalog-pages.js';
@@ -178,7 +178,7 @@ function faqHtml(faq) {
 function productLd(base, p, s, reviews) {
   const url = `${base}/p/${encodeURIComponent(p.slug)}`;
   const images = p.images.filter(isRaster).map((u) => abs(base, u));
-  const d = discount(p);
+  const d = onSale(p);
   const shippingValue = /^\d+$/.test(String(s.shipping_price ?? '')) ? Number(s.shipping_price) : null;
   const offer = {
     '@type': 'Offer',
@@ -265,9 +265,9 @@ export function productTitle(p) {
 export function productDescription(p) {
   if (p.seo_description) return p.seo_description;
   const specs = [p.capacity_wh && `${p.capacity_wh} Вт·год`, p.power_w && `${p.power_w} Вт`, p.battery].filter(Boolean).join(', ');
-  const d = discount(p);
+  const d = onSale(p);
   const tail = p.in_stock ? '✓ Доставка 1–2 дні ✓ Оплата при отриманні ✓ Підбір безкоштовно' : 'Очікується — повідомимо про надходження.';
-  return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка −${d}%, ціна` : 'Ціна'} ${money(p.price)}. ${tail}`, 165);
+  return clip(`${typePrefix(p)}${p.name}${specs ? `: ${specs}` : ''}. ${d ? `Знижка ${saleBadge(p)}, ціна` : 'Ціна'} ${money(p.price)}. ${tail}`, 165);
 }
 
 function reviewsHtml(p, reviews) {
@@ -292,7 +292,7 @@ export function productFits(p, all) {
 }
 
 function productBodyHtml(p, related, reviews, fits = []) {
-  const d = discount(p);
+  const d = onSale(p);
   const cat = categoryById(p.category);
   const specs = specRows(p);
   const img = p.images[0] || '/assets/img/demo/station-dark.svg';
@@ -307,7 +307,7 @@ function productBodyHtml(p, related, reviews, fits = []) {
           ${fitsHtml(fits)}
           <div class="buy-box">
             <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
-            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">−${d}%</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
+            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">${saleBadge(p)}</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
             ${p.in_stock ? `<div class="buy-box__actions"><button class="btn btn-primary btn-lg js-buy">${icon('cart')}<span>Купити</span></button><button class="btn btn-outline btn-lg js-quick">Купити в 1 клік</button></div>` : '<button class="btn btn-outline btn-lg js-notify">Повідомити про наявність</button>'}
           </div>
           ${DELIVERY_HTML}
