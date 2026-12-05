@@ -307,7 +307,7 @@ function productBodyHtml(p, related, reviews, fits = []) {
           ${fitsHtml(fits)}
           <div class="buy-box">
             <div class="buy-box__stock${p.in_stock ? '' : ' buy-box__stock--out'}">${p.in_stock ? '● Є в наявності · відправимо сьогодні' : 'Немає в наявності'}</div>
-            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">${saleBadge(p)}</span><span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}</div></div>
+            <div>${d ? `<span class="price-old">${money(p.old_price)}</span>` : ''}<div class="buy-box__price"><span class="price${d ? ' price--sale' : ''}">${money(p.price)}</span>${d ? `<span class="tag tag--sale">${saleBadge(p)}</span>${discount(p) >= 1 ? `<span class="buy-box__save">Економія ${money(p.old_price - p.price)}</span>` : ''}` : ''}</div></div>
             ${p.in_stock ? `<div class="buy-box__actions"><button class="btn btn-primary btn-lg js-buy">${icon('cart')}<span>Купити</span></button><button class="btn btn-outline btn-lg js-quick">Купити в 1 клік</button></div>` : '<button class="btn btn-outline btn-lg js-notify">Повідомити про наявність</button>'}
           </div>
           ${DELIVERY_HTML}

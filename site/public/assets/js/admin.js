@@ -361,7 +361,13 @@ function confirmImport(rows) {
     const p = bySlug.get(slugOf(r)) || products.find((x) => r.name && x.name.toLowerCase() === r.name.toLowerCase());
     const price = r.price ? (p && String(p.price) !== r.price.replace(/[\s\u00a0]/g, '') ? `${fmtNum(p.price)} → <b>${esc(r.price)}</b>` : esc(r.price)) : '<span class="muted">без змін</span>';
     const stock = r.in_stock !== undefined && r.in_stock !== '' ? yesNo(r.in_stock) : '<span class="muted">без змін</span>';
-    return `<tr><td>${esc(r.name || p?.name || r.slug)}${p ? '' : ' <span class="pill pill--warn">новий</span>'}</td><td>${price}</td><td>${stock}</td></tr>`;
+    // стара ціна (закреслена): порожня клітинка в колонці old_price прибирає знижку
+    const newOld = 'old_price' in r ? String(r.old_price || '').replace(/[\s\u00a0]/g, '') : null;
+    const curOld = p && p.old_price ? String(p.old_price) : '';
+    const oldCell = newOld === null ? '<span class="muted">без змін</span>'
+      : newOld === curOld ? (newOld ? fmtNum(newOld) : '—')
+      : `${curOld ? fmtNum(curOld) : '—'} → <b>${newOld ? esc(newOld) : 'прибрати знижку'}</b>`;
+    return `<tr><td>${esc(r.name || p?.name || r.slug)}${p ? '' : ' <span class="pill pill--warn">новий</span>'}</td><td>${price}</td><td>${oldCell}</td><td>${stock}</td></tr>`;
   }).join('');
   for (const r of rows) (bySlug.has(slugOf(r)) ? upd++ : add++);
   $('.js-imp-summary', impDlg).textContent = `Рядків у файлі: ${rows.length}. Перевірте, що назви читаються правильно.`;

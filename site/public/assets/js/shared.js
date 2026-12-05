@@ -100,17 +100,21 @@ export const SORTS = ['popular', 'cheap', 'expensive', 'capacity', 'power'];
 export const CAP_RANGES = [['c1', 'до 600 Вт·год', 0, 599], ['c2', '600–1200 Вт·год', 600, 1200], ['c3', '1200–2000 Вт·год', 1201, 2000], ['c4', 'від 2000 Вт·год', 2001, 1e9]];
 export const POW_RANGES = [['w1', 'до 1000 Вт', 0, 999], ['w2', '1000–2000 Вт', 1000, 1999], ['w3', 'від 2000 Вт', 2000, 1e9]];
 const inRanges = (v, ids, ranges) => !ids.length || ranges.some(([id, , a, b]) => ids.includes(id) && v >= a && v <= b);
-const intParam = (v) => { const n = parseInt(String(v || '').replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : 0; };
+// Ціна з адреси: від'ємні й нечислові значення ігноруємо (не «−5» → 5)
+const intParam = (v) => { const s = String(v || '').trim(); if (s.startsWith('-')) return 0; const n = parseInt(s.replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 // Фільтри з адреси сторінки (однаково на сервері й у браузері)
 export function readFilters(params, { withQuery = true } = {}) {
   const list = (k, ranges) => (params.get(k) || '').split(',').filter((x) => ranges.some(([id]) => id === x));
+  let pmin = intParam(params.get('pmin'));
+  let pmax = intParam(params.get('pmax'));
+  if (pmin && pmax && pmin > pmax) [pmin, pmax] = [pmax, pmin]; // «від» більше за «до» — міняємо місцями
   return {
     q: withQuery ? (params.get('q') || '').trim().slice(0, 100) : '',
     brand: params.get('brand') || '',
     sort: SORTS.includes(params.get('sort')) ? params.get('sort') : 'popular',
-    pmin: intParam(params.get('pmin')),
-    pmax: intParam(params.get('pmax')),
+    pmin,
+    pmax,
     cap: list('cap', CAP_RANGES),
     pow: list('pow', POW_RANGES),
     stock: params.get('stock') === '1',
